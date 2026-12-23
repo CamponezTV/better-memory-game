@@ -139,6 +139,71 @@ const Leitor = (() => {
     return { lum, W, H, lista: juntar(manchas(lum, W, H)).filter((t) => t.w <= t.h * 2.9 && fundoEscuro(lum, W, H, t)) };
   }
 
+  function temPonto(lum, W, H, x0, x1, y, h) {
+    let baixo = 0, cima = 0;
+    for (let k = Math.max(0, Math.round(y)); k < Math.min(H, y + h + 1); k++) {
+      for (let x = Math.max(0, Math.round(x0)); x < Math.min(W, x1); x++) {
+        if (k >= y + h * 0.68) baixo = Math.max(baixo, lum[k * W + x]);
+        else if (k < y + h * 0.6) cima = Math.max(cima, lum[k * W + x]);
+      }
+    }
+    return baixo > 110 && baixo > cima + 25;
+  }
+
+  function pontoSolto(lum, W, H, x, passo, y, h) {
+    let largura = 0, vao = false;
+    for (let d = 1; d < h * 0.85; d++) {
+      const c = Math.round(x + passo * d);
+      if (c < 0 || c >= W) return false;
+      let baixo = 0, cima = 0;
+      for (let k = Math.max(0, Math.round(y)); k < Math.min(H, y + h + 1); k++) {
+        if (k >= y + h * 0.65) baixo = Math.max(baixo, lum[k * W + c]);
+        else cima = Math.max(cima, lum[k * W + c]);
+      }
+      if (!vao) {
+        vao = Math.max(cima, baixo) <= 110;
+        if (!vao && d > 1) return false;
+        continue;
+      }
+      if (cima > 110) return false;
+      if (baixo > 110) {
+        if (!largura && d > Math.max(3, h * 0.35)) return false;
+        largura++;
+      }
+      else if (largura) return largura <= h * 0.4;
+    }
+    return false;
+  }
+
+  function lerMilhares(img, limite = 17) {
+    const { lum, W, H, lista } = candidatos(img);
+    const partes = [];
+    lista.forEach((t) => {
+      const r = lerMancha(lum, W, H, t);
+      if (r && r.custo <= limite) partes.push({ texto: r.texto, custo: r.custo, x: t.x, y: t.y, h: t.h, dir: t.x + t.w });
+    });
+    partes.sort((a, b) => a.x - b.x);
+    const usadas = new Set();
+    const saida = [];
+    partes.forEach((p) => {
+      if (usadas.has(p)) return;
+      const n = { ...p };
+      for (;;) {
+        const o = partes.find((q) => q !== p && !usadas.has(q) && q.texto.length === 3 && Math.abs(q.y - n.y) <= 2 && Math.abs(q.h - n.h) <= 2
+          && q.x - n.dir > n.h * 0.15 && q.x - n.dir < n.h * 0.8 && temPonto(lum, W, H, n.dir + 1, q.x - 1, n.y, n.h));
+        if (!o) break;
+        usadas.add(o);
+        n.texto += o.texto;
+        n.custo = Math.max(n.custo, o.custo);
+        n.dir = o.dir;
+      }
+      if (n.texto.length > 1 && n.texto[0] === '0') return;
+      const incompleto = pontoSolto(lum, W, H, n.x, -1, n.y, n.h) || pontoSolto(lum, W, H, n.dir - 1, 1, n.y, n.h);
+      saida.push({ valor: Number(n.texto), incompleto, custo: n.custo, x: n.x, y: n.y, w: n.dir - n.x, h: n.h, cx: (n.x + n.dir) / 2, cy: n.y + n.h / 2, dir: n.dir });
+    });
+    return saida;
+  }
+
   function lerNumeros(img, limite = 17, maximo = 100) {
     const { lum, W, H, lista } = candidatos(img);
     const saida = [];
@@ -188,6 +253,6 @@ const Leitor = (() => {
     return trincas.sort((a, b) => a.dir - b.dir);
   }
 
-  return { lerNumeros, trincasHorizontais, trincasVerticais, candidatos, amostrar, usarModelos: (m) => { modelos = m; } };
+  return { lerNumeros, lerMilhares, trincasHorizontais, trincasVerticais, candidatos, amostrar, usarModelos: (m) => { modelos = m; } };
 })();
 if (typeof module !== 'undefined') module.exports = Leitor;

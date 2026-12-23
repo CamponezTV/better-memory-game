@@ -602,6 +602,7 @@ const Jogos = (() => {
   let telaMais = null;
   let palpiteMais = null;
   let telaColecao = null;
+  const numero = (n) => (n === null || n === undefined ? '?' : n.toLocaleString('pt-BR', { useGrouping: 'always' }));
 
   function renderMais() {
     const dica = $('#maisDica'), info = $('#maisInfo');
@@ -640,20 +641,81 @@ const Jogos = (() => {
     });
   }
 
+  let editandoVista = false;
+
+  function fecharVista() {
+    editandoVista = false;
+    $('#vistasNova').innerHTML = '';
+    renderVistas();
+  }
+
+  function formVista(c, inicial) {
+    const f = elemento('form', 'campos editar');
+    const campo = (rotulo, valor, dica) => {
+      const l = elemento('label', 'dica', rotulo);
+      const i = elemento('input');
+      i.value = valor === null || valor === undefined ? '' : valor;
+      i.placeholder = dica;
+      i.autocomplete = 'off';
+      l.appendChild(i);
+      f.appendChild(l);
+      return i;
+    };
+    const nome = campo('Nome da carta', c ? c.nome : inicial, 'Ex.: Big Mom');
+    const numeros = [campo('👥 Pessoas que têm', c && c.donos, 'Ex.: 217'), campo('❤️ Querem a carta', c && c.querem, 'Pode deixar vazio'), campo('📕 Querem a obra', c && c.obra, 'Ex.: 1.141, ou vazio')];
+    const botoes = elemento('div', 'linha');
+    const cancelar = elemento('button', '', 'Cancelar');
+    cancelar.type = 'button';
+    cancelar.onclick = fecharVista;
+    botoes.append(elemento('button', '', 'Guardar'), cancelar);
+    f.appendChild(botoes);
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const textos = numeros.map((i) => i.value.replace(/[.\s]/g, ''));
+      if (!nome.value.trim() || !textos[0] || textos.some((t) => !/^\d*$/.test(t))) {
+        status('Escreva o nome e quantas pessoas têm a carta, só com números.');
+        return;
+      }
+      const [donos, querem, obra] = textos.map((t) => (t ? Number(t) : null));
+      const carta = { nome: nome.value.trim(), certeza: 999, donos, querem, obra, manual: true };
+      if (c) dados.cartasVistas = dados.cartasVistas.map((o) => (o === c ? { ...carta, manual: HOJE(), dia: HOJE(), conferida: true } : o));
+      else dados.cartasVistas = Mais.guardarVista(dados.cartasVistas, carta, HOJE());
+      if (salvar()) status(`${carta.nome} guardada.`);
+      fecharVista();
+    };
+    return f;
+  }
+
   function renderVistas() {
     $('#vistasTotal').textContent = dados.cartasVistas.length;
-    if (!$('#vistas').open) return;
+    const conferir = dados.cartasVistas.filter(Mais.duvidosa);
+    $('#vistasConferir').textContent = conferir.length;
+    $('#vistasAviso').hidden = !conferir.length;
+    if (!conferir.length) $('#vistasSo').checked = false;
+    if (!$('#vistas').open || editandoVista) return;
     const busca = Mais.limpar($('#vistasBusca').value);
     const lista = $('#vistasLista');
     lista.innerHTML = '';
-    dados.cartasVistas.filter((c) => Mais.limpar(c.nome).includes(busca)).slice(-40).reverse().forEach((c) => {
+    ($('#vistasSo').checked ? conferir : dados.cartasVistas).filter((c) => Mais.limpar(c.nome).includes(busca)).slice(-40).reverse().forEach((c) => {
       const l = elemento('div', 'pessoa');
       const t = elemento('div', 'texto');
-      t.append(elemento('b', '', c.nome), elemento('span', 'dica', `👥 ${c.donos} têm · ❤️ ${c.querem} querem · 📕 ${c.obra} querem a obra`));
+      t.append(elemento('b', '', c.nome), elemento('span', 'dica', `${Mais.duvidosa(c) ? '⚠️ conferir · ' : ''}👥 ${numero(c.donos)} têm · ❤️ ${numero(c.querem)} querem · 📕 ${numero(c.obra)} querem a obra`));
       const x = elemento('button', '', '🗑️');
       x.title = 'Apagar esta carta';
-      x.onclick = () => { dados.cartasVistas = dados.cartasVistas.filter((o) => o !== c); salvar(); renderVistas(); };
-      l.append(t, x);
+      x.onclick = () => { dados.cartasVistas = dados.cartasVistas.filter((o) => o !== c); Colecao.esquecer(); salvar(); renderVistas(); };
+      const m = elemento('button', '', '✏️');
+      m.title = 'Editar esta carta';
+      m.onclick = () => {
+        if (editandoVista) fecharVista();
+        editandoVista = true;
+        const atual = [...lista.children].find((o) => o.dataset.nome === c.nome && o.dataset.donos === String(c.donos) && o.dataset.obra === String(c.obra));
+        const f = formVista(c);
+        if (atual) atual.replaceWith(f);
+        else lista.prepend(f);
+        f.querySelector('input').focus();
+      };
+      Object.assign(l.dataset, { nome: c.nome, donos: c.donos, obra: c.obra });
+      l.append(t, m, x);
       lista.appendChild(l);
     });
   }
@@ -929,6 +991,14 @@ const Jogos = (() => {
   };
   $('#maisBusca').oninput = renderMais;
   $('#vistasBusca').oninput = renderVistas;
+  $('#vistasSo').onchange = renderVistas;
+  $('#vistasAdicionar').onclick = () => {
+    if (editandoVista) fecharVista();
+    const f = formVista(null, $('#vistasBusca').value.trim());
+    editandoVista = true;
+    $('#vistasNova').appendChild(f);
+    f.querySelector('input').focus();
+  };
   $('#vistas').ontoggle = renderVistas;
   $('#maisNova').onsubmit = (e) => {
     e.preventDefault();

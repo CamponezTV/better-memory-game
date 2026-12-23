@@ -27,7 +27,9 @@ const Colecao = (() => {
   }
 
   function localizar(px) {
-    const nums = Leitor.lerNumeros(px, 17, 9999).map((n) => ({ ...n, tipo: tipoDoIcone(px, n) })).filter((n) => n.tipo);
+    const lidos = Leitor.lerMilhares(px);
+    const incompletos = lidos.filter((n) => n.incompleto);
+    const nums = lidos.filter((n) => !n.incompleto).map((n) => ({ ...n, tipo: tipoDoIcone(px, n) })).filter((n) => n.tipo);
     if (!nums.length) return [];
     const alturas = nums.map((n) => n.h).sort((a, b) => a - b), h = alturas[Math.floor(alturas.length / 2)];
     const linhas = [];
@@ -72,7 +74,8 @@ const Colecao = (() => {
     return cartas.map((c) => {
       const x = c.dir - largura;
       return { donos: c.donos, querem: c.querem || 0, obra: c.obra || 0, dir: c.dir, cy: c.cy, nome: { x: x + 13.5 * u, y: c.cy - 25.5 * u, w: Math.min(largura * 0.68, largura - 45 * u), h: 15 * u } };
-    }).filter((c) => c.donos !== undefined && c.nome.x >= 0 && c.nome.y >= 0);
+    }).filter((c) => c.donos !== undefined && c.nome.x >= 0 && c.nome.y >= 0
+      && !incompletos.some((n) => Math.abs(n.cy - c.cy) < h * 4.2 && n.dir < c.dir + h && n.dir > c.dir - h * 12));
   }
 
   function desenharNome(cx, imagem, r, y, LINHA) {
@@ -146,7 +149,8 @@ const Colecao = (() => {
       if (!antes) fila.push(item);
       return item;
     });
-    fila = [...fila.filter((f) => !naTela.includes(f)).slice(-120), ...naTela];
+    fila.forEach((f) => { f.visivel = naTela.includes(f); });
+    fila = [...fila.filter((f) => !f.visivel && !f.sair).slice(-120), ...naTela];
     const abertas = naTela.filter((f) => !f.pronta);
     const novas = [];
     if (abertas.length) {
@@ -165,5 +169,8 @@ const Colecao = (() => {
     return { novas, total: naTela.length, prontas: naTela.filter((f) => f.leituras.length).length, guardadas: naTela.filter((f) => f.final).length };
   }
 
-  return { localizar, lerNomes, ler, esquecer: () => { fila = []; } };
+  return { localizar, lerNomes, ler, esquecer: () => {
+    fila = fila.filter((f) => f.visivel);
+    fila.forEach((f) => { f.sair = true; });
+  } };
 })();

@@ -190,13 +190,19 @@ const Mais = (() => {
     return achadas;
   }
 
+  const duvidosa = (c) => !c.conferida && c.obra >= 1 && c.obra <= 9 && c.donos >= 100;
+
   function guardarVista(vistas, carta, dia) {
-    const perto = (c) => Math.abs(Math.log((c.obra + 3) / (carta.obra + 3))) < 0.35;
+    const perto = (c) => c.obra === null || carta.obra === null || Math.abs(Math.log((c.obra + 3) / (carta.obra + 3))) < 0.35;
     const mesma = (c) => carta.antes && c.nome === carta.antes && c.donos === carta.donos && c.obra === carta.obra;
-    const antes = vistas.find(mesma) || vistas.find((c) => limpar(c.nome) === limpar(carta.nome) && perto(c))
+    const partida = (c) => !c.conferida && ((carta.obra >= 1000 && c.obra === Math.floor(carta.obra / 1000)) || (carta.manual && duvidosa(c)));
+    const antes = vistas.find(mesma) || vistas.find((c) => partida(c) && limpar(c.nome) === limpar(carta.nome)) || vistas.find((c) => partida(c) && parecido(c.nome, carta.nome) < Infinity)
+      || vistas.find((c) => limpar(c.nome) === limpar(carta.nome) && perto(c))
       || vistas.find((c) => perto(c) && Math.abs(c.donos - carta.donos) <= 3 && Math.abs(c.querem - carta.querem) <= 1 && parecido(c.nome, carta.nome) < Infinity);
+    if (antes && antes.manual === dia && !carta.manual) return vistas;
     const manter = antes && (antes.certeza || 0) > (carta.certeza || 0);
-    const nova = { nome: manter ? antes.nome : carta.nome, certeza: manter ? antes.certeza : carta.certeza || 0, donos: carta.donos, querem: carta.querem, obra: carta.obra, dia };
+    const nova = { nome: manter ? antes.nome : carta.nome, certeza: manter ? antes.certeza : carta.certeza || 0, donos: carta.donos, querem: carta.querem, obra: carta.obra, dia, conferida: true };
+    if (carta.manual) nova.manual = dia;
     return antes ? vistas.map((c) => (c === antes ? nova : c)) : [...vistas, nova];
   }
 
@@ -234,9 +240,10 @@ const Mais = (() => {
       const chance = conhecidas.reduce((s, c) => s + acumulada((Math.log(Math.max(1, c.cartas)) - alvo) / (0.03 + Math.min(0.3, diasEntre(c.dia, hoje) * 0.01))), 0) / conhecidas.length;
       return { mais: chance >= 0.5, chance: Math.max(chance, 1 - chance), conhecidas, dias };
     }
-    const daColecao = acharVistas(vistas, esq.nome).filter((v) => v.donos > 0);
+    const certas = vistas.filter((v) => !duvidosa(v));
+    const daColecao = acharVistas(certas, esq.nome).filter((v) => v.donos > 0);
     if (daColecao.length) {
-      const razao = copiasPorDono(lista, vistas);
+      const razao = copiasPorDono(lista, certas);
       const chance = media(daColecao.map((v) => (v.donos > dir.cartas ? 0.98 : Math.max(1 - CHANCE_MAXIMA, Math.min(CHANCE_MAXIMA, acumulada((Math.log(v.donos) + razao.centro - alvo) / razao.desvio))))));
       return { mais: chance >= 0.5, chance: Math.max(chance, 1 - chance), conhecidas, daColecao, pares: razao.pares, estimativa: Math.round(Math.exp(media(daColecao.map((v) => Math.log(v.donos))) + razao.centro)) };
     }
@@ -252,5 +259,5 @@ const Mais = (() => {
       .map((m) => ({ nome: m[1].replace(/[\s;:,-]+$/, '').trim(), cartas: Number(m[2].replace(/\./g, '')) })).filter((c) => c.nome);
   }
 
-  return { limpar, acharVistas, localizar, marca, ler, achar, guardar, guardarVista, sugerir, lerLista };
+  return { limpar, acharVistas, localizar, marca, ler, achar, guardar, guardarVista, duvidosa, sugerir, lerLista };
 })();
