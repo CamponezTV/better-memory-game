@@ -382,11 +382,18 @@ const Jogos = (() => {
 
     if (dados.aba === 'arena') {
       if (!lido) {
+        if (Leitor.trincasVerticais(nums).length === 2) {
+          status(`⚠️ Só consegui ler 2 das 3 cartas.${arena ? ' A sugestão acima é da leitura anterior.' : ''} Deixe os números das três visíveis ou use Capturar.`);
+          return;
+        }
         if (!continuo) status('Não achei os números da Arena. Deixe Força, Fama e Desejo visíveis.');
         return;
       }
       const resumo = (l) => l && [l.tipo, l.vez, l.posicao, ...l.cartas.map((c) => [c.forca, c.fama, c.desejo].join())].join('|');
-      if (continuo && resumo(arena) === resumo(lido)) return;
+      if (continuo && resumo(arena) === resumo(lido)) {
+        if ($('#status').textContent.startsWith('⚠️')) status('Cartas da Arena lidas.');
+        return;
+      }
       arena = { ...lido, cartas: cartas.map((c) => ({ ...c, img: c.area && dentro(c.area) ? Visao.recorte(imagem, c.area, 110) : null })) };
       if (arena.tipo === 'escolha') aprenderArena(cartas);
       renderArena();

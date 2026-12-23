@@ -46,6 +46,10 @@ const Arena = (() => {
   }
 
   function lerPosicao(img, trincas) {
+    return procurarFileira(img, trincas, 0.08) || procurarFileira(img, trincas, 0.025);
+  }
+
+  function procurarFileira(img, trincas, f) {
     const { width: W, height: H, data } = img;
     const p = (trincas[2].dir - trincas[0].dir) / 2;
     const esq = trincas[0].dir - p * 1.014, passo = p * 0.632;
@@ -55,15 +59,15 @@ const Arena = (() => {
     };
     const amostra = (k, y0) => {
       const v = [];
-      for (let a = 0; a < 6; a++) for (let b = 0; b < 4; b++) v.push(lum(esq + (k + 0.25 + b * 0.15) * passo, y0 + a * p * 0.08));
+      for (let a = 0; a < 6; a++) for (let b = 0; b < 4; b++) v.push(lum(esq + (k + 0.25 + b * 0.15) * passo, y0 + a * p * f));
       const m = v.reduce((s, x) => s + x, 0) / v.length;
       return { m, d: Math.max(...v) - Math.min(...v) };
     };
-    for (let y = trincas[0].y + p * 0.5; y + p * 0.45 < H && y < trincas[0].y + p * 2.2; y += p * 0.06) {
+    for (let y = trincas[0].y + p * 0.5; y + p * f * 5.2 < H && y < trincas[0].y + p * 2.2; y += p * 0.06) {
       if (esq < 0 || esq + passo * 5 > W) return null;
       let vaosEscuros = true;
       for (let k = 1; k < 5 && vaosEscuros; k++) {
-        for (let a = 0; a < 6; a++) if (lum(esq + k * passo - p * 0.018, y + a * p * 0.08) > 16) vaosEscuros = false;
+        for (let a = 0; a < 6; a++) if (lum(esq + k * passo - p * 0.018, y + a * p * f) > 16) vaosEscuros = false;
       }
       if (!vaosEscuros) continue;
       const casas = [0, 1, 2, 3, 4].map((k) => amostra(k, y));
