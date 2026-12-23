@@ -18,6 +18,7 @@
     <button data-aba="duelo">Duelo</button>
     <button data-aba="quem">Quem é?</button>
     <button data-aba="obra">Obra</button>
+    <button data-aba="mais">Mais/Menos</button>
   </nav>
   <div class="linha botoes">
     <button id="btnVivo" class="principal" title="Acompanha a aba do jogo como vídeo, vários quadros por segundo">🎥 Ao vivo: off</button>
@@ -106,6 +107,25 @@
   </details>
 </section>
 
+<section data-painel="mais" hidden>
+  <div id="maisDica" class="caixa"></div>
+  <div id="maisInfo" class="dica"></div>
+  <details>
+    <summary>Cartas guardadas (<span id="maisTotal">0</span>)</summary>
+    <div class="campos">
+      <input id="maisBusca" placeholder="Procurar carta" autocomplete="off">
+    </div>
+    <div id="maisLista"></div>
+  </details>
+  <details>
+    <summary>Anotar cartas que você viu</summary>
+    <form id="maisNova" class="campos">
+      <textarea id="maisTexto" rows="4" placeholder="Uma por linha, por exemplo:&#10;Izzy Stradlin 217&#10;Pui Pui 192"></textarea>
+      <button>Guardar</button>
+    </form>
+  </details>
+</section>
+
 <section data-painel="quem" hidden>
   <div id="quemDica" class="caixa"></div>
   <div id="quemTopo">
@@ -148,6 +168,7 @@
 <script src="busca.js"></script>
 <script src="catalogo.js"></script>
 <script src="obra.js"></script>
+<script src="mais.js"></script>
 <script src="jogos.js"></script>
 <script src="painel.js"></script>
 </body>
