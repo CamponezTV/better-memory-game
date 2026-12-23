@@ -107,45 +107,68 @@ const Busca = (() => {
     return createImageBitmap(await (await fetch(url)).blob());
   }
 
+  function edicoes(a, b) {
+    let linha = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const nova = [i];
+      for (let j = 1; j <= b.length; j++) nova.push(Math.min(nova[j - 1] + 1, linha[j] + 1, linha[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+      linha = nova;
+    }
+    return linha[b.length];
+  }
+
   function escolherObra(texto, obras) {
     const alvo = limpar(texto);
     const simples = obras.filter((o) => !/\(bundle\)/i.test(o.nome));
-    return simples.find((o) => limpar(o.nome) === alvo) || simples.find((o) => limpar(o.nome).startsWith(alvo)) || simples[0] || null;
+    const exata = simples.find((o) => limpar(o.nome) === alvo) || simples.find((o) => limpar(o.nome).startsWith(alvo))
+      || simples.find((o) => alvo.split(' ').every((p) => limpar(o.nome).includes(p)));
+    if (exata || !simples.length) return exata || null;
+    const perto = simples.map((o) => ({ o, e: edicoes(alvo, limpar(o.nome)) })).sort((a, b) => a.e - b.e)[0];
+    return perto.e <= alvo.length * 0.4 ? perto.o : null;
   }
 
-  async function percorrerObra(tab, texto, conhecidas, foto, aviso, resultado) {
-    let obra = conhecidas[limpar(texto)];
-    if (!obra) {
-      aviso(`Procurando ${texto}...`);
-      await navegar(tab.id, `${SITE}/search?type=series&name=${encodeURIComponent(texto)}`);
-      const lista = await ate(15, async () => {
+  function tentativas(texto) {
+    const palavras = texto.split(/\s+/);
+    const longa = [...palavras].sort((a, b) => b.length - a.length)[0];
+    return [...new Set([texto, palavras.slice(0, 2).join(' '), longa])].filter((t) => t.length >= 3 || t === texto);
+  }
+
+  async function acharObra(tab, texto, conhecidas) {
+    const salva = conhecidas[limpar(texto)];
+    if (salva) return salva;
+    for (const busca of tentativas(texto)) {
+      await navegar(tab.id, `${SITE}/search?type=series&name=${encodeURIComponent(busca)}`);
+      const lista = await ate(8, async () => {
         const r = await executar(tab.id, listarObras);
         return r && r.obras.length ? r : null;
       });
-      if (cancelada) return false;
+      if (cancelada) return null;
       if (!lista) {
         const r = await executar(tab.id, listarObras).catch(() => null);
         if (!r || !r.pronta) throw new Error('o Mudae não abriu a busca (pode estar pedindo verificação)');
-        resultado.semObra.push(texto);
-        return false;
+        continue;
       }
-      obra = escolherObra(texto, lista.obras);
-      if (!obra) {
-        resultado.semObra.push(texto);
-        return false;
-      }
+      const obra = escolherObra(texto, lista.obras);
+      if (!obra) continue;
       conhecidas[limpar(texto)] = obra;
       conhecidas[limpar(obra.nome)] = obra;
+      return obra;
     }
-    aviso(`Abrindo ${obra.nome}...`);
+    return null;
+  }
+
+  async function prepararObra(tab, texto, conhecidas) {
+    const obra = await acharObra(tab, texto, conhecidas);
+    if (!obra || cancelada) return null;
     await navegar(tab.id, SITE + obra.caminho);
     await chrome.tabs.setZoomSettings(tab.id, { scope: 'per-tab' }).catch(() => {});
     await chrome.tabs.setZoom(tab.id, ZOOM).catch(() => {});
-    if (!(await ate(20, () => executar(tab.id, abrirTodos)))) {
-      if (!cancelada) resultado.semObra.push(obra.nome);
-      return false;
-    }
-    await esperar(500);
+    return (await ate(20, () => executar(tab.id, abrirTodos))) ? obra : null;
+  }
+
+  async function compararObra(tab, obra, foto, aviso, resultado) {
+    await chrome.tabs.update(tab.id, { active: true });
+    await esperar(350);
     const vistos = [];
     while (!cancelada) {
       const tela = await executar(tab.id, proximaTela, [vistos]);
@@ -172,22 +195,45 @@ const Busca = (() => {
     ativa = true;
     cancelada = false;
     const resultado = { melhores: [], semObra: [], total: 0, erro: null, cancelada: false };
-    let tab = null;
-    const [origem] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const abas = [];
+    let origem = null;
+    let manter = null;
     try {
-      tab = await chrome.tabs.create({ url: 'about:blank', active: true });
-      for (const texto of textos) {
-        if (cancelada || (await percorrerObra(tab, texto, conhecidas, foto, aviso, resultado))) break;
+      [origem] = await chrome.tabs.query({ active: true, currentWindow: true });
+      aviso(`Abrindo ${textos.length} obra(s) no Mudae...`);
+      const preparos = [];
+      for (const texto of textos.slice(0, 5)) {
+        const tab = await chrome.tabs.create({ url: 'about:blank', active: false });
+        abas.push(tab);
+        preparos.push(prepararObra(tab, texto, conhecidas).then((obra) => ({ tab, texto, obra }), (erro) => ({ tab, texto, erro })));
+      }
+      const restantes = new Map(preparos.map((p, i) => [i, p.then((r) => ({ ...r, i }))]));
+      while (restantes.size && !cancelada) {
+        const r = await Promise.race(restantes.values());
+        restantes.delete(r.i);
+        if (r.erro) {
+          resultado.erro = r.erro.message || String(r.erro);
+          if (/verificação/.test(resultado.erro)) manter = r.tab;
+          continue;
+        }
+        if (!r.obra) {
+          if (!cancelada) resultado.semObra.push(r.texto);
+          continue;
+        }
+        if (await compararObra(r.tab, r.obra, foto, aviso, resultado)) {
+          manter = null;
+          resultado.erro = null;
+          break;
+        }
       }
     } catch (e) {
       resultado.erro = e && e.message ? e.message : String(e);
     }
     resultado.cancelada = cancelada;
-    const manter = /verificação/.test(resultado.erro || '');
-    if (!manter) {
-      if (origem) await chrome.tabs.update(origem.id, { active: true }).catch(() => {});
-      if (tab) await chrome.tabs.remove(tab.id).catch(() => {});
-    }
+    cancelada = true;
+    const voltar = manter || origem;
+    if (voltar) await chrome.tabs.update(voltar.id, { active: true }).catch(() => {});
+    for (const t of abas) if (t !== manter) await chrome.tabs.remove(t.id).catch(() => {});
     ativa = false;
     return resultado;
   }

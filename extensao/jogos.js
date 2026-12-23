@@ -15,6 +15,9 @@ const Jogos = (() => {
   let arena = null;
   let foto = null;
   let vistosMudae = [];
+  let lendoObras = false;
+  let etiquetasLidas = '';
+  let obrasAutomaticas = '';
   let marcandoFoto = false;
   let inicio = null;
   let selecao = null;
@@ -232,7 +235,7 @@ const Jogos = (() => {
           ? melhor.nome ? `💡 Parece ${melhor.nome} (${melhor.obra}).` : '💡 Achei uma muito parecida: o nome está na imagem abaixo.'
           : vistosMudae.length
             ? 'Nenhuma bateu com a foto. Tente outra obra.'
-            : 'Foto guardada. Digite as obras (as 3 de uma vez, se quiser) e clique em "Achar no Mudae".';
+            : 'Foto guardada. Quando as obras aparecerem no jogo, elas entram aqui sozinhas. Depois é só clicar em "Achar no Mudae".';
 
     const box = $('#quemMudae');
     box.innerHTML = '';
@@ -264,7 +267,12 @@ const Jogos = (() => {
     const v = Quem.assinatura(imagem, r);
     const mesmaFoto = foto && Quem.diferenca(foto.v, v) <= LIMIAR_FOTO;
     if (!mesmaFoto && !forcar && Quem.pixelada(imagem, r) < CORTE_PIXELADA) return false;
-    if (!mesmaFoto) vistosMudae = [];
+    if (!mesmaFoto) {
+      vistosMudae = [];
+      etiquetasLidas = '';
+      $('#quemNome').value = '';
+      if ($('#quemObra').value === obrasAutomaticas) $('#quemObra').value = '';
+    }
     foto = { v, img: Visao.recorte(imagem, r, 110) };
     vistosMudae.forEach((c) => { if (c.variantes) c.d = Quem.menorDiferenca(v, c.variantes); });
     vistosMudae.sort((a, b) => a.d - b.d);
@@ -290,6 +298,25 @@ const Jogos = (() => {
     return cartas.length;
   }
 
+  async function preencherObras(img, r) {
+    const chave = Texto.acharEtiquetas(img, r).map((e) => `${Math.round(e.w / 3)}x${Math.round(e.h / 3)}`).join();
+    if (!chave || lendoObras || chave === etiquetasLidas) return;
+    lendoObras = true;
+    try {
+      const nomes = await Texto.lerObras(img, r);
+      etiquetasLidas = chave;
+      const campo = $('#quemObra');
+      if (!nomes.length || (campo.value.trim() && campo.value !== obrasAutomaticas)) return;
+      obrasAutomaticas = nomes.map((n) => n.replace(/[,;]/g, ' ')).join(', ');
+      campo.value = obrasAutomaticas;
+      status('Obras lidas da tela. Confira e clique em "Achar no Mudae".');
+    } catch (e) {
+      status(`Não consegui ler as obras: ${e && e.message ? e.message : e}`);
+    } finally {
+      lendoObras = false;
+    }
+  }
+
   function processarQuem(continuo, url) {
     if (marcandoFoto) return;
     if (url.startsWith('https://mudae.net/')) {
@@ -308,7 +335,10 @@ const Jogos = (() => {
       status(ok ? 'Foto encontrada.' : 'Não achei a foto pixelada. Deixe ela inteira na tela ou use "Marcar foto".');
       desenharFoto();
     }
-    if (ok) renderQuem();
+    if (ok) {
+      renderQuem();
+      preencherObras(imagem, r);
+    }
   }
 
   function desenharFoto() {
@@ -371,6 +401,7 @@ const Jogos = (() => {
     dados.aba = aba;
     leituraAnterior = '';
     salvar();
+    if (aba === 'quem') Texto.iniciar().catch(() => {});
     document.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
     document.querySelectorAll('[data-painel]').forEach((p) => { p.hidden = p.dataset.painel !== aba; });
     status('');
