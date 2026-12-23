@@ -14,7 +14,7 @@ Abas do painel (escolha a do jogo que está aberto):
 - **Memória**: anota as cartas viradas e sugere qual abrir.
 - **Arena**: na escolha, indica a carta que mais combina com a posição no time (nas rodadas 1, 3 e 5 você escolhe o atributo; nas 2 e 4, o adversário). Na batalha, indica o atributo com mais chance de vencer. As chances são estimadas com as cartas da Arena já vistas.
 - **Duelo**: só para montar o time. Vá passando as páginas da coleção e o painel guarda as melhores 5 e as próximas da lista.
-- **Quem é?**: guarda a foto pixelada sozinho. Digite a obra e clique em "Abrir no Mudae"; enquanto você rola a página da obra, o painel compara as cartas que estão na tela e mostra as mais parecidas. Nada é baixado do Mudae nem guardado de lá. O álbum guarda só os personagens que você salvar.
+- **Quem é?**: guarda a foto pixelada sozinho. Digite uma ou mais obras, separadas por vírgula, e clique em "Achar no Mudae": o painel abre uma aba do Mudae, percorre os personagens dessas obras comparando com a foto, fecha a aba e volta ao jogo com o nome mais parecido. Só as obras digitadas são abertas, e só os links delas ficam guardados. O álbum guarda apenas os personagens que você salvar. Na Cartinha nada é lido do código nem clicado.
 
 O painel não clica nem responde pelo jogador.
 
@@ -22,7 +22,7 @@ Uso:
 - **Ao vivo**: acompanha a aba como vídeo, para não perder cartas que fecham rápido. Ao ligar, escolha a aba do jogo na janela de compartilhamento.
 - **Capturar** (ou `Alt+Shift+K`, que dá para trocar em `chrome://extensions/shortcuts`): tira uma captura da aba e anota as cartas viradas.
 - **Auto**: captura sozinho duas vezes por segundo enquanto o jogo estiver na aba ativa. A carta é anotada na primeira captura em que aparece; capturas seguintes só trocam a imagem por uma mais nítida.
-- A permissão "ler e alterar dados em todos os sites" é exigida pelo Chrome para capturar a aba visível. A extensão não tem nenhum script de conteúdo: só tira a captura.
+- A permissão "ler e alterar dados em todos os sites" é exigida pelo Chrome para capturar a aba visível. Na Cartinha a extensão não roda nenhum script: só tira a captura. O único site em que ela roda script é o Mudae, na aba que ela mesma abre para a busca do Quem é?.
 - O tabuleiro é encontrado sozinho em cada captura (detecção automática), inclusive a grade (5 × 4 etc.). Se você rolar a página, ele é procurado de novo; se aparecer cortado, o painel avisa e não apaga nada.
 - O verso das cartas é aprendido sozinho em cada captura (funciona mesmo quando o jogo troca o tema das cartas).
 - Quando as duas cartas de um par ficam abertas ao mesmo tempo, o par é marcado como pego automaticamente.

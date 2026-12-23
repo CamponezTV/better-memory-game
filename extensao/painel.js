@@ -511,7 +511,7 @@
   }
 
   async function capturar(automatico, windowId) {
-    if (capturando) return;
+    if (capturando || Busca.ativa()) return;
     capturando = true;
     try {
       const aba = await abaAtiva(windowId);
