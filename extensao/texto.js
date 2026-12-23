@@ -97,6 +97,12 @@ const Texto = (() => {
     return (await lerRecorte(imagem, r, contraste, escala)).split('\n');
   }
 
+  async function lerLinhas(canvas) {
+    const w = await iniciar();
+    const { data } = await w.recognize(canvas, {}, { text: true, blocks: true });
+    return (data.blocks || []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines)).map((l) => ({ texto: l.text.trim(), certeza: l.confidence, y0: l.bbox.y0, y1: l.bbox.y1 }));
+  }
+
   async function lerRecorte(imagem, r, contraste = 1.35, escala = r.h > 60 ? 2.5 : r.h > 40 ? 3 : 4) {
     const margem = 16;
     const c = document.createElement('canvas');
@@ -118,5 +124,5 @@ const Texto = (() => {
     return data.text;
   }
 
-  return { iniciar, acharEtiquetas, lerObras, lerFaixa, lerBloco };
+  return { iniciar, acharEtiquetas, lerObras, lerFaixa, lerBloco, lerLinhas };
 })();

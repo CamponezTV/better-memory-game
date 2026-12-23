@@ -8,7 +8,7 @@ const Jogos = (() => {
   const CORTE_PIXELADA = 0.75;
 
   const $ = (s) => document.querySelector(s);
-  const dados = Object.assign({ aba: 'memoria', baseArena: [], triosArena: [], rodadasArena: [], partidaArena: 1, batalhaArena: 1, criterioDuelo: 'soma', colecao: [], lidas: 0, album: [], obras: {}, obraDia: null, obrasAnotadas: {}, cartasMais: [], placarMais: { certos: 0, total: 0 } }, carregar());
+  const dados = Object.assign({ aba: 'memoria', baseArena: [], triosArena: [], rodadasArena: [], partidaArena: 1, batalhaArena: 1, criterioDuelo: 'soma', colecao: [], lidas: 0, album: [], obras: {}, obraDia: null, obrasAnotadas: {}, cartasMais: [], cartasVistas: [], placarMais: { certos: 0, total: 0 } }, carregar());
 
   let imagem = null;
   let ultimaLeitura = 0;
@@ -601,6 +601,7 @@ const Jogos = (() => {
   let marcaMais = null;
   let telaMais = null;
   let palpiteMais = null;
+  let telaColecao = null;
 
   function renderMais() {
     const dica = $('#maisDica'), info = $('#maisInfo');
@@ -611,11 +612,18 @@ const Jogos = (() => {
       dica.textContent = `${s.mais ? '⬆️ MAIS' : '⬇️ MENOS'} cartas (${Math.round(Math.min(0.99, s.chance) * 100)}%)`;
       info.textContent = (s.conhecidas.length
         ? `${s.conhecidas.length > 1 ? 'Há mais de uma carta com esse nome. ' : ''}${esq.nome} tinha ${s.conhecidas.map((c) => c.cartas).join(' ou ')} cartas ${s.dias ? `há ${s.dias} dia(s)` : 'hoje'}; ${dir.nome} tem ${dir.cartas}.`
+        : s.daColecao
+          ? `${s.daColecao.length > 1 ? 'Há mais de uma carta com esse nome. ' : ''}${s.daColecao.map((v) => v.donos).join(' ou ')} pessoas têm ${s.daColecao[0].nome}: umas ${s.estimativa} cartas, ${s.pares ? `pela relação de ${s.pares} carta(s) já comparada(s)` : 'num cálculo ainda sem comparação'}. ${dir.nome} tem ${dir.cartas}.`
         : `Nunca vi ${esq.nome}. É uma estimativa: umas ${s.estimativa} cartas, pela média de ${s.base} guardadas. ${dir.nome} tem ${dir.cartas}.`) + placar;
     } else {
       dica.textContent = telaMais ? `Guardado: ${telaMais.esq.nome} ${telaMais.esq.cartas} · ${telaMais.dir.nome} ${telaMais.dir.cartas}` : 'Ligue o Ao vivo antes de começar: são só 10 segundos por palpite.';
       info.textContent = `Cada carta que aparece com número fica guardada para as próximas partidas.${placar}`;
     }
+    if (telaColecao) {
+      dica.textContent = telaColecao.prontas < telaColecao.total ? `📚 Lendo a coleção: ${telaColecao.prontas} de ${telaColecao.total} nesta tela. Espere um pouco…` : `📚 ${telaColecao.guardadas} de ${telaColecao.total} guardadas nesta tela. Pode rolar.`;
+      info.textContent = `${dados.cartasVistas.length} cartas da coleção guardadas ao todo.`;
+    }
+    renderVistas();
     $('#maisTotal').textContent = dados.cartasMais.length;
     const busca = Mais.limpar($('#maisBusca').value);
     const lista = $('#maisLista');
@@ -630,6 +638,35 @@ const Jogos = (() => {
       l.append(t, x);
       lista.appendChild(l);
     });
+  }
+
+  function renderVistas() {
+    $('#vistasTotal').textContent = dados.cartasVistas.length;
+    if (!$('#vistas').open) return;
+    const busca = Mais.limpar($('#vistasBusca').value);
+    const lista = $('#vistasLista');
+    lista.innerHTML = '';
+    dados.cartasVistas.filter((c) => Mais.limpar(c.nome).includes(busca)).slice(-40).reverse().forEach((c) => {
+      const l = elemento('div', 'pessoa');
+      const t = elemento('div', 'texto');
+      t.append(elemento('b', '', c.nome), elemento('span', 'dica', `👥 ${c.donos} têm · ❤️ ${c.querem} querem · 📕 ${c.obra} querem a obra`));
+      const x = elemento('button', '', '🗑️');
+      x.title = 'Apagar esta carta';
+      x.onclick = () => { dados.cartasVistas = dados.cartasVistas.filter((o) => o !== c); salvar(); renderVistas(); };
+      l.append(t, x);
+      lista.appendChild(l);
+    });
+  }
+
+  async function processarColecao(px, img) {
+    const lida = await Colecao.ler(img, px);
+    if (!lida.total) return false;
+    lida.novas.forEach((c) => { dados.cartasVistas = Mais.guardarVista(dados.cartasVistas, c, HOJE()); });
+    const mudou = lida.novas.length || !telaColecao || ['total', 'prontas', 'guardadas'].some((k) => telaColecao[k] !== lida[k]);
+    telaColecao = lida;
+    if (lida.novas.length) salvar();
+    if (mudou) renderMais();
+    return true;
   }
 
   function guardarMais(carta) {
@@ -651,8 +688,14 @@ const Jogos = (() => {
       const px = pixels(img);
       const local = Mais.localizar(px);
       if (!local) {
-        if (!continuo) status('Não achei as duas cartas. Deixe os nomes e os números embaixo delas na tela.');
+        const achou = await processarColecao(px, img);
+        if (achou) status('');
+        else if (!continuo) status('Não achei as duas cartas do jogo nem cartas da coleção com os números.');
         return;
+      }
+      if (telaColecao) {
+        telaColecao = null;
+        marcaMais = null;
       }
       const marca = Mais.marca(px, local);
       if (continuo && marca === marcaMais) {
@@ -672,7 +715,7 @@ const Jogos = (() => {
       marcaMais = marca;
       telaMais = lida;
       guardarMais(lida.dir);
-      if (lida.pergunta) palpiteMais = { ...lida, sugestao: Mais.sugerir(dados.cartasMais, lida.esq, lida.dir, HOJE()) };
+      if (lida.pergunta) palpiteMais = { ...lida, sugestao: Mais.sugerir(dados.cartasMais, lida.esq, lida.dir, HOJE(), dados.cartasVistas) };
       else if (!continuo) {
         lida.salva = true;
         guardarMais(lida.esq);
@@ -885,6 +928,8 @@ const Jogos = (() => {
     renderObra();
   };
   $('#maisBusca').oninput = renderMais;
+  $('#vistasBusca').oninput = renderVistas;
+  $('#vistas').ontoggle = renderVistas;
   $('#maisNova').onsubmit = (e) => {
     e.preventDefault();
     const novas = Mais.lerLista($('#maisTexto').value);

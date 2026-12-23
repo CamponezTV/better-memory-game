@@ -139,14 +139,14 @@ const Leitor = (() => {
     return { lum, W, H, lista: juntar(manchas(lum, W, H)).filter((t) => t.w <= t.h * 2.9 && fundoEscuro(lum, W, H, t)) };
   }
 
-  function lerNumeros(img, limite = 17) {
+  function lerNumeros(img, limite = 17, maximo = 100) {
     const { lum, W, H, lista } = candidatos(img);
     const saida = [];
     lista.forEach((t) => {
       const r = lerMancha(lum, W, H, t);
       if (!r || r.custo > limite) return;
       const valor = Number(r.texto);
-      if (valor > 100 || (r.texto.length > 1 && r.texto[0] === '0')) return;
+      if (valor > maximo || (r.texto.length > 1 && r.texto[0] === '0')) return;
       saida.push({ valor, custo: r.custo, x: t.x, y: t.y, w: t.w, h: t.h, cx: t.x + t.w / 2, cy: t.y + t.h / 2, dir: t.x + t.w });
     });
     return saida;

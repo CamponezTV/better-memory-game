@@ -2,6 +2,11 @@ const Mais = (() => {
   const COR_NUMERO = [34, 179, 163];
   const DISTANCIA = 336;
   const ALTURA_TEXTO = 12;
+  const PARECIDAS = ['aeocuqgd', 'ltif1jr', 'bh', 'nmrwuv', 'vy'];
+  const RAZAO_INICIAL = Math.log(1.6);
+  const DESVIO_RAZAO = 0.6;
+  const CHANCE_MAXIMA = 0.95;
+  const NOME_CORTADO = 18;
   const MESMO_NOME = 1.6;
   const DIAS_MESMO_NOME = 14;
   const MEDIA_INICIAL = Math.log(250);
@@ -143,6 +148,70 @@ const Mais = (() => {
     return iguais.length ? iguais : lista.filter((c) => umaTroca(limpar(c.nome), alvo));
   }
 
+  function distanciaVisual(a, b, limite) {
+    if (Math.abs(a.length - b.length) > limite) return Infinity;
+    let linha = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const nova = [i];
+      for (let j = 1; j <= b.length; j++) {
+        const x = a[i - 1], y = b[j - 1];
+        const troca = x === y ? 0 : PARECIDAS.some((g) => g.includes(x) && g.includes(y)) ? 0.3 : 1;
+        nova.push(Math.min(nova[j - 1] + 1, linha[j] + 1, linha[j - 1] + troca));
+      }
+      if (Math.min(...nova) > limite) return Infinity;
+      linha = nova;
+    }
+    return linha[b.length] <= limite ? linha[b.length] : Infinity;
+  }
+
+  const visual = (t) => limpar(t).replace(/ /g, '').replace(/^el/, 'b');
+
+  function parecido(a, b) {
+    const x = visual(a), y = visual(b);
+    if (x === y) return 0;
+    if (Math.min(x.length, y.length) < 6 || x.replace(/\D/g, '') !== y.replace(/\D/g, '')) return Infinity;
+    return distanciaVisual(x, y, Math.min(x.length, y.length) * 0.13);
+  }
+
+  function acharVistas(vistas, nome) {
+    const alvo = limpar(nome);
+    const iguais = vistas.filter((c) => limpar(c.nome) === alvo);
+    if (iguais.length) return iguais;
+    let menor = Infinity, achadas = [];
+    vistas.forEach((c) => {
+      const n = limpar(c.nome);
+      const cortado = (c.nome.endsWith('…') && n.length >= 8) || (n.length >= NOME_CORTADO && alvo.length > n.length);
+      const d = Math.min(parecido(c.nome, nome), cortado ? parecido(c.nome, alvo.slice(0, n.length)) : Infinity);
+      if (d === Infinity || d > menor) return;
+      if (d < menor) achadas = [];
+      menor = d;
+      achadas.push(c);
+    });
+    return achadas;
+  }
+
+  function guardarVista(vistas, carta, dia) {
+    const perto = (c) => Math.abs(Math.log((c.obra + 3) / (carta.obra + 3))) < 0.35;
+    const mesma = (c) => carta.antes && c.nome === carta.antes && c.donos === carta.donos && c.obra === carta.obra;
+    const antes = vistas.find(mesma) || vistas.find((c) => limpar(c.nome) === limpar(carta.nome) && perto(c))
+      || vistas.find((c) => perto(c) && Math.abs(c.donos - carta.donos) <= 3 && Math.abs(c.querem - carta.querem) <= 1 && parecido(c.nome, carta.nome) < Infinity);
+    const manter = antes && (antes.certeza || 0) > (carta.certeza || 0);
+    const nova = { nome: manter ? antes.nome : carta.nome, certeza: manter ? antes.certeza : carta.certeza || 0, donos: carta.donos, querem: carta.querem, obra: carta.obra, dia };
+    return antes ? vistas.map((c) => (c === antes ? nova : c)) : [...vistas, nova];
+  }
+
+  const media = (v) => v.reduce((s, x) => s + x, 0) / v.length;
+
+  function copiasPorDono(lista, vistas) {
+    const razoes = lista.flatMap((c) => {
+      const v = acharVistas(vistas, c.nome);
+      return v.length === 1 && v[0].donos > 0 && c.cartas >= v[0].donos * 0.9 ? [Math.log(c.cartas / v[0].donos)] : [];
+    });
+    const centro = (razoes.reduce((s, r) => s + r, 0) + RAZAO_INICIAL * 2) / (razoes.length + 2);
+    const variancia = (razoes.reduce((s, r) => s + (r - centro) ** 2, 0) + DESVIO_RAZAO ** 2 * 4) / (razoes.length + 4);
+    return { centro, desvio: Math.sqrt(variancia * (1 + 1 / (razoes.length + 1))), pares: razoes.length };
+  }
+
   function guardar(lista, carta, dia) {
     const distancia = (c) => Math.abs(Math.log(Math.max(1, c.cartas) / Math.max(1, carta.cartas)));
     const antes = achar(lista, carta).sort((a, b) => distancia(a) - distancia(b))[0];
@@ -157,7 +226,7 @@ const Mais = (() => {
     return z > 0 ? 1 - p : p;
   }
 
-  function sugerir(lista, esq, dir, hoje) {
+  function sugerir(lista, esq, dir, hoje, vistas = []) {
     const conhecidas = achar(lista, esq);
     const alvo = Math.log(Math.max(1, dir.cartas));
     if (conhecidas.length) {
@@ -165,11 +234,17 @@ const Mais = (() => {
       const chance = conhecidas.reduce((s, c) => s + acumulada((Math.log(Math.max(1, c.cartas)) - alvo) / (0.03 + Math.min(0.3, diasEntre(c.dia, hoje) * 0.01))), 0) / conhecidas.length;
       return { mais: chance >= 0.5, chance: Math.max(chance, 1 - chance), conhecidas, dias };
     }
+    const daColecao = acharVistas(vistas, esq.nome).filter((v) => v.donos > 0);
+    if (daColecao.length) {
+      const razao = copiasPorDono(lista, vistas);
+      const chance = media(daColecao.map((v) => (v.donos > dir.cartas ? 0.98 : Math.max(1 - CHANCE_MAXIMA, Math.min(CHANCE_MAXIMA, acumulada((Math.log(v.donos) + razao.centro - alvo) / razao.desvio))))));
+      return { mais: chance >= 0.5, chance: Math.max(chance, 1 - chance), conhecidas, daColecao, pares: razao.pares, estimativa: Math.round(Math.exp(media(daColecao.map((v) => Math.log(v.donos))) + razao.centro)) };
+    }
     const logs = lista.map((c) => Math.log(Math.max(1, c.cartas)));
-    const media = (logs.reduce((s, v) => s + v, 0) + MEDIA_INICIAL * 3) / (logs.length + 3);
-    const variancia = (logs.reduce((s, v) => s + (v - media) ** 2, 0) + DESVIO_INICIAL ** 2 * 5) / (logs.length + 5);
-    const chance = acumulada((media - alvo) / Math.sqrt(variancia));
-    return { mais: chance >= 0.5, chance: Math.max(chance, 1 - chance), conhecidas, base: lista.length, estimativa: Math.round(Math.exp(media)) };
+    const centro = (logs.reduce((s, v) => s + v, 0) + MEDIA_INICIAL * 3) / (logs.length + 3);
+    const variancia = (logs.reduce((s, v) => s + (v - centro) ** 2, 0) + DESVIO_INICIAL ** 2 * 5) / (logs.length + 5);
+    const chance = acumulada((centro - alvo) / Math.sqrt(variancia));
+    return { mais: chance >= 0.5, chance: Math.max(chance, 1 - chance), conhecidas, base: lista.length, estimativa: Math.round(Math.exp(centro)) };
   }
 
   function lerLista(texto) {
@@ -177,5 +252,5 @@ const Mais = (() => {
       .map((m) => ({ nome: m[1].replace(/[\s;:,-]+$/, '').trim(), cartas: Number(m[2].replace(/\./g, '')) })).filter((c) => c.nome);
   }
 
-  return { limpar, localizar, marca, ler, achar, guardar, sugerir, lerLista };
+  return { limpar, acharVistas, localizar, marca, ler, achar, guardar, guardarVista, sugerir, lerLista };
 })();
