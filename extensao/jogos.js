@@ -3,17 +3,18 @@ const Jogos = (() => {
   const MAX_CARTAS = 60;
   const INTERVALO_LEITURA = 300;
   const LIMIAR_MESMA = 14;
-  const LIMIAR_FOTO = 30;
-  const FOTO_COLS = 10, FOTO_LINS = 12;
+  const LIMIAR_FOTO = 20;
+  const CORTE_PIXELADA = 0.75;
 
   const $ = (s) => document.querySelector(s);
-  const dados = Object.assign({ aba: 'memoria', baseArena: [], triosArena: [], criterioDuelo: 'soma', colecao: [], lidas: 0, album: [], areaFoto: null }, carregar());
+  const dados = Object.assign({ aba: 'memoria', baseArena: [], triosArena: [], criterioDuelo: 'soma', colecao: [], lidas: 0, album: [] }, carregar());
 
   let imagem = null;
   let ultimaLeitura = 0;
   let leituraAnterior = '';
   let arena = null;
   let foto = null;
+  let vistosMudae = [];
   let marcandoFoto = false;
   let inicio = null;
   let selecao = null;
@@ -196,62 +197,116 @@ const Jogos = (() => {
       : 'Abra "Escolher 5 cartas", ligue o Ao vivo e vá passando as páginas. Só conta a carta que aparecer inteira, com os números.';
   }
 
-  function assinaturaFoto(fonte, r) {
-    const c = document.createElement('canvas');
-    c.width = FOTO_COLS * 12;
-    c.height = FOTO_LINS * 12;
-    const cx = c.getContext('2d', { willReadFrequently: true });
-    cx.imageSmoothingQuality = 'high';
-    cx.drawImage(fonte, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
-    const d = cx.getImageData(0, 0, c.width, c.height).data;
-    const v = new Array(FOTO_COLS * FOTO_LINS * 3).fill(0);
-    for (let y = 0; y < c.height; y++) {
-      for (let x = 0; x < c.width; x++) {
-        const k = (Math.floor(y / 12) * FOTO_COLS + Math.floor(x / 12)) * 3, i = (y * c.width + x) * 4;
-        for (let q = 0; q < 3; q++) v[k + q] += d[i + q] / 144;
-      }
-    }
-    return v.map(Math.round);
-  }
-
   function normal(t) {
     return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   }
 
-  function renderQuem() {
-    const box = $('#quemLista');
-    box.innerHTML = '';
-    $('#quemTotal').textContent = `${dados.album.length} personagem(ns) no álbum`;
-    const filtros = $('#quemFiltro').value.split(',').map(normal).filter(Boolean);
-    let lista = dados.album.map((p) => ({ p, d: foto ? Visao.distancia(foto.v, p.v) : null }));
-    if (filtros.length) lista = lista.filter(({ p }) => filtros.some((f) => normal(p.obra).includes(f) || normal(p.nome).includes(f)));
-    if (foto) lista.sort((a, b) => a.d - b.d);
-    else lista.reverse();
-    const melhor = foto && lista.length && lista[0].d <= LIMIAR_FOTO ? lista[0] : null;
-    $('#quemDica').textContent = !dados.areaFoto
-      ? 'Rascunho: clique em "Marcar foto" e arraste um retângulo em volta da foto do personagem.'
-      : !foto
-        ? 'Capture durante o jogo para comparar a foto com o álbum.'
-        : melhor
-          ? `💡 Parece ${melhor.p.nome} (${melhor.p.obra || 'obra não anotada'}). Confira antes de responder.`
-          : 'Ninguém parecido no álbum. Quando o jogo mostrar a resposta, capture e salve.';
-    lista.slice(0, 8).forEach(({ p, d }) => {
-      const l = elemento('div', 'pessoa' + (melhor && melhor.p === p ? ' melhor' : ''));
-      const i = elemento('img');
-      i.src = p.img;
-      const t = elemento('div', 'texto');
-      t.append(elemento('b', '', p.nome), elemento('span', 'dica', p.obra + (d === null ? '' : ` · diferença ${Math.round(d)}`)));
+  function linhaPessoa(img, nome, detalhe, destaque, aoApagar) {
+    const l = elemento('div', 'pessoa' + (destaque ? ' melhor' : ''));
+    const i = elemento('img');
+    i.src = img;
+    const t = elemento('div', 'texto');
+    t.append(elemento('b', '', nome), elemento('span', 'dica', detalhe));
+    l.append(i, t);
+    if (aoApagar) {
       const x = elemento('button', '', '×');
       x.title = 'Apagar do álbum';
-      x.onclick = () => {
+      x.onclick = aoApagar;
+      l.appendChild(x);
+    }
+    return l;
+  }
+
+  function renderQuem() {
+    const album = dados.album
+      .map((p) => ({ p, d: foto ? Quem.diferenca(foto.v, p.v) : Infinity }))
+      .sort((a, b) => a.d - b.d);
+    const conhecido = album.length && album[0].d <= LIMIAR_FOTO ? album[0].p : null;
+    const melhor = vistosMudae.length && vistosMudae[0].d <= LIMIAR_FOTO ? vistosMudae[0] : null;
+
+    $('#quemDica').textContent = !foto
+      ? 'Abra o Quem é?, com a foto inteira na tela, e capture ou ligue o Auto.'
+      : conhecido
+        ? `💡 Já está no álbum: ${conhecido.nome}${conhecido.obra ? ` (${conhecido.obra})` : ''}.`
+        : melhor
+          ? '💡 Achei uma muito parecida: o nome está na imagem abaixo.'
+          : vistosMudae.length
+            ? `Ainda não achei (${vistosMudae.length} vista(s)). Continue rolando devagar, ou tente outra obra.`
+            : 'Foto guardada. Digite a obra, abra no Mudae, clique em "See more characters" e role devagar.';
+
+    const box = $('#quemMudae');
+    box.innerHTML = '';
+    vistosMudae.slice(0, 3).forEach((c) => {
+      const d = elemento('div', 'carta' + (c === melhor ? ' melhor' : ''));
+      const i = elemento('img');
+      i.src = c.img;
+      d.append(i, elemento('div', 'dica', c.d <= LIMIAR_FOTO ? 'Muito parecida' : `Diferença ${Math.round(c.d)}`));
+      box.appendChild(d);
+    });
+
+    $('#quemTotal').textContent = `Álbum (${dados.album.length})`;
+    const filtro = normal($('#quemFiltro').value);
+    const lista = $('#quemLista');
+    lista.innerHTML = '';
+    album.filter(({ p }) => !filtro || normal(`${p.nome} ${p.obra}`).includes(filtro)).slice(0, 8).forEach(({ p }) => {
+      lista.appendChild(linhaPessoa(p.img, p.nome, p.obra, p === conhecido, () => {
         if (!confirm(`Apagar ${p.nome} do álbum?`)) return;
         dados.album = dados.album.filter((o) => o !== p);
         salvar();
         renderQuem();
-      };
-      l.append(i, t, x);
-      box.appendChild(l);
+      }));
     });
+  }
+
+  function guardarFoto(r, forcar) {
+    const v = Quem.assinatura(imagem, r);
+    const mesmaFoto = foto && Quem.diferenca(foto.v, v) <= LIMIAR_FOTO;
+    if (!mesmaFoto && !forcar && Quem.pixelada(imagem, r) < CORTE_PIXELADA) return false;
+    if (!mesmaFoto) vistosMudae = [];
+    foto = { v, img: Visao.recorte(imagem, r, 110) };
+    vistosMudae.forEach((c) => { c.d = Quem.menorDiferenca(v, c.variantes); });
+    vistosMudae.sort((a, b) => a.d - b.d);
+    $('#quemFoto').src = foto.img;
+    $('#quemFoto').hidden = false;
+    return true;
+  }
+
+  function compararMudae() {
+    if (!foto) return 0;
+    const cartas = Quem.acharCartas(imagem);
+    cartas.forEach((r) => {
+      const variantes = Quem.variantes(imagem, r);
+      const d = Quem.menorDiferenca(foto.v, variantes);
+      const igual = vistosMudae.find((c) => Quem.diferenca(c.variantes[0], variantes[0]) <= 6);
+      if (igual) {
+        if (d < igual.d) Object.assign(igual, { d, variantes, img: Quem.recorteComNome(imagem, r) });
+        return;
+      }
+      vistosMudae.push({ d, variantes, img: Quem.recorteComNome(imagem, r) });
+    });
+    vistosMudae.sort((a, b) => a.d - b.d);
+    return cartas.length;
+  }
+
+  function processarQuem(continuo, url) {
+    if (marcandoFoto) return;
+    if (url.startsWith('https://mudae.net/')) {
+      if (!foto) {
+        status('Primeiro capture a foto no Quem é?.');
+        return;
+      }
+      const n = compararMudae();
+      status(n ? `${n} carta(s) comparada(s) nesta tela.` : 'Não vi cartas inteiras nesta tela do Mudae.');
+      renderQuem();
+      return;
+    }
+    const r = Quem.acharFoto(imagem);
+    const ok = Boolean(r) && guardarFoto(r, false);
+    if (!continuo) {
+      status(ok ? 'Foto encontrada.' : 'Não achei a foto pixelada. Deixe ela inteira na tela ou use "Marcar foto".');
+      desenharFoto();
+    }
+    if (ok) renderQuem();
   }
 
   function desenharFoto() {
@@ -261,38 +316,21 @@ const Jogos = (() => {
     tela.height = imagem.height;
     const cx = tela.getContext('2d');
     cx.drawImage(imagem, 0, 0);
-    const a = selecao || dados.areaFoto;
+    const a = selecao;
     if (!a) return;
     cx.strokeStyle = '#ff7a1a';
     cx.lineWidth = Math.max(2, imagem.width / 300);
     cx.strokeRect(a.x, a.y, a.w, a.h);
   }
 
-  function lerFoto() {
-    const a = dados.areaFoto;
-    if (!a || !imagem) return false;
-    if (a.larguraTela !== imagem.width || a.alturaTela !== imagem.height) {
-      foto = null;
-      status('O tamanho da janela mudou: marque a foto de novo.');
-      return false;
-    }
-    foto = { v: assinaturaFoto(imagem, a), img: Visao.recorte(imagem, a, 110) };
-    $('#quemFoto').src = foto.img;
-    $('#quemFoto').hidden = false;
-    return true;
-  }
-
-  function processar(nova, continuo) {
+  function processar(nova, continuo, url = '') {
     const agora = Date.now();
     if (continuo && agora - ultimaLeitura < INTERVALO_LEITURA) return;
     ultimaLeitura = agora;
     imagem = nova;
 
     if (dados.aba === 'quem') {
-      if (marcandoFoto) return;
-      if (!continuo) desenharFoto();
-      if (lerFoto() && !continuo) status('Foto comparada com o álbum.');
-      renderQuem();
+      processarQuem(continuo, url);
       return;
     }
 
@@ -355,12 +393,10 @@ const Jogos = (() => {
     if (!inicio) return;
     inicio = null;
     if (selecao && selecao.w > 20 && selecao.h > 20) {
-      dados.areaFoto = { ...selecao, larguraTela: imagem.width, alturaTela: imagem.height };
+      guardarFoto(selecao, true);
       marcandoFoto = false;
       $('#btnMarcarFoto').classList.remove('ativo');
-      salvar();
-      lerFoto();
-      status('Foto marcada. Se rolar a página, marque de novo.');
+      status('Foto marcada.');
     }
     selecao = null;
     desenharFoto();
@@ -378,10 +414,17 @@ const Jogos = (() => {
     renderDuelo();
   };
   $('#quemFiltro').oninput = renderQuem;
+  $('#quemBusca').onsubmit = (e) => {
+    e.preventDefault();
+    const obra = $('#quemObra').value.trim();
+    if (!obra) return status('Digite a obra.');
+    chrome.tabs.create({ url: `https://mudae.net/search?type=series&name=${encodeURIComponent(obra)}` });
+    if (!$('#btnAuto').classList.contains('ativo')) $('#btnAuto').click();
+  };
   $('#quemForm').onsubmit = (e) => {
     e.preventDefault();
     const nome = $('#quemNome').value.trim(), obra = $('#quemObra').value.trim();
-    if (!foto) return status('Marque a foto e capture antes de salvar.');
+    if (!foto) return status('Capture a foto antes de salvar.');
     if (!nome) return status('Digite o nome do personagem.');
     dados.album.push({ nome, obra, v: foto.v, img: foto.img });
     if (!salvar()) {
@@ -389,7 +432,6 @@ const Jogos = (() => {
       return;
     }
     $('#quemNome').value = '';
-    $('#quemObra').value = '';
     renderQuem();
     status(`${nome} salvo no álbum.`);
   };

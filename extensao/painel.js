@@ -516,12 +516,14 @@
     try {
       const aba = await abaAtiva(windowId);
       const naMemoria = Jogos.atual() === 'memoria';
-      if (automatico && !(aba && aba.url && aba.url.startsWith(naMemoria ? URL_MEMORIA : 'https://cartinha.net/'))) return;
-      const url = await chrome.tabs.captureVisibleTab(aba ? aba.windowId : undefined, { format: 'png' });
-      const blob = await (await fetch(url)).blob();
+      const permitidas = naMemoria ? [URL_MEMORIA] : Jogos.atual() === 'quem' ? ['https://cartinha.net/', 'https://mudae.net/'] : ['https://cartinha.net/'];
+      const url = (aba && aba.url) || '';
+      if (automatico && !permitidas.some((p) => url.startsWith(p))) return;
+      const captura = await chrome.tabs.captureVisibleTab(aba ? aba.windowId : undefined, { format: 'png' });
+      const blob = await (await fetch(captura)).blob();
       const nova = await createImageBitmap(blob);
       if (!naMemoria) {
-        Jogos.processar(nova, automatico);
+        Jogos.processar(nova, automatico, url);
         falhas = 0;
         return;
       }
@@ -793,6 +795,10 @@
   atualizarModo();
   conferirRodada();
   render();
-  Jogos.iniciar((aba) => { $('#btnLimpar').hidden = aba !== 'memoria'; });
+  Jogos.iniciar((aba) => {
+    $('#btnLimpar').hidden = aba !== 'memoria';
+    $('#btnVivo').hidden = aba === 'quem';
+    if (aba === 'quem' && streamVivo) pararAoVivo();
+  });
   verificarAtualizacao();
 })();

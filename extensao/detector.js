@@ -93,7 +93,7 @@ const detectarTabuleiro = (() => {
     return { xs, ys, w, h, encontradas: melhor.length };
   }
 
-  return function (imagem) {
+  function gradiente(imagem) {
     const esc = Math.min(1, LARGURA_ANALISE / imagem.width);
     const W = Math.round(imagem.width * esc), H = Math.round(imagem.height * esc);
     const c = document.createElement('canvas');
@@ -111,12 +111,34 @@ const detectarTabuleiro = (() => {
         grad[i] = Math.max(Math.abs(lum[i + 1] - lum[i - 1]), Math.abs(lum[i + W] - lum[i - W]));
       }
     }
+    return { grad, W, H, esc };
+  }
 
+  function mascaraDe(grad, limiar) {
+    const m = new Uint8Array(grad.length);
+    for (let i = 0; i < grad.length; i++) m[i] = grad[i] > limiar ? 1 : 0;
+    return m;
+  }
+
+  function caixas(imagem) {
+    const { grad, W, H, esc } = gradiente(imagem);
+    const lista = [];
+    [10, 16, 24, 34].forEach((limiar) => {
+      componentes(mascaraDe(grad, limiar), W, H).forEach((c) => {
+        const prop = c.w / c.h;
+        if (c.h < 60 || prop < PROPORCAO_CARTA * 0.94 || prop > PROPORCAO_CARTA * 1.06) return;
+        const repetida = lista.some((o) => Math.abs(o.x + o.w / 2 - c.x - c.w / 2) < c.w * 0.3 && Math.abs(o.y + o.h / 2 - c.y - c.h / 2) < c.h * 0.3);
+        if (!repetida) lista.push(c);
+      });
+    });
+    return lista.map((c) => ({ x: c.x / esc, y: c.y / esc, w: c.w / esc, h: c.h / esc }));
+  }
+
+  function detectar(imagem) {
+    const { grad, W, H, esc } = gradiente(imagem);
     let melhor = null;
     [10, 16, 24, 34].forEach((limiar) => {
-      const mascara = new Uint8Array(W * H);
-      for (let i = 0; i < grad.length; i++) mascara[i] = grad[i] > limiar ? 1 : 0;
-      const r = tentar(mascara, W, H);
+      const r = tentar(mascaraDe(grad, limiar), W, H);
       if (!r) return;
       const cobertura = r.encontradas / (r.xs.length * r.ys.length);
       const nota = cobertura * 1000 + r.encontradas + r.h / 1000;
@@ -136,5 +158,8 @@ const detectarTabuleiro = (() => {
       });
     });
     return { colunas: melhor.xs.length, linhas: melhor.ys.length, celulas, encontradas: melhor.encontradas };
-  };
+  }
+
+  detectar.caixas = caixas;
+  return detectar;
 })();

@@ -78,21 +78,30 @@
 
 <section data-painel="quem" hidden>
   <div id="quemDica" class="caixa"></div>
-  <div class="linha">
-    <button id="btnMarcarFoto">Marcar foto</button>
-    <span id="quemTotal" class="dica"></span>
-  </div>
-  <form id="quemForm">
+  <div id="quemTopo">
     <img id="quemFoto" alt="Foto capturada" hidden>
     <div class="campos">
-      <input id="quemNome" placeholder="Nome do personagem" autocomplete="off">
-      <input id="quemObra" placeholder="Obra" autocomplete="off">
-      <button>Salvar no álbum</button>
+      <form id="quemBusca" class="campos">
+        <input id="quemObra" placeholder="Obra (ex.: Re:Zero)" autocomplete="off">
+        <button class="principal">🔎 Abrir no Mudae</button>
+      </form>
+      <form id="quemForm" class="campos">
+        <input id="quemNome" placeholder="Nome, depois de acertar" autocomplete="off">
+        <button>Salvar no álbum</button>
+      </form>
     </div>
-  </form>
-  <input id="quemFiltro" placeholder="Filtrar por obra (separe por vírgula)" autocomplete="off">
-  <div id="quemLista"></div>
-  <canvas id="telaFoto"></canvas>
+  </div>
+  <div id="quemMudae" class="cartas tres"></div>
+  <details>
+    <summary id="quemTotal">Álbum</summary>
+    <input id="quemFiltro" placeholder="Procurar no álbum" autocomplete="off">
+    <div id="quemLista"></div>
+  </details>
+  <details>
+    <summary>Não achou a foto?</summary>
+    <div class="linha botoes"><button id="btnMarcarFoto">Marcar foto</button></div>
+    <canvas id="telaFoto"></canvas>
+  </details>
 </section>
 
 <div id="status" class="dica"></div>
@@ -102,6 +111,7 @@
 <script src="digitos.js"></script>
 <script src="leitor.js"></script>
 <script src="arena.js"></script>
+<script src="quem.js"></script>
 <script src="jogos.js"></script>
 <script src="painel.js"></script>
 </body>
