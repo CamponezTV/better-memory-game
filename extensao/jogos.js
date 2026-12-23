@@ -617,7 +617,7 @@ const Jogos = (() => {
           ? `${s.daColecao.length > 1 ? 'Há mais de uma carta com esse nome. ' : ''}${s.daColecao.map((v) => v.donos).join(' ou ')} pessoas têm ${s.daColecao[0].nome}: umas ${s.estimativa} cartas, ${s.pares ? `pela relação de ${s.pares} carta(s) já comparada(s)` : 'num cálculo ainda sem comparação'}. ${dir.nome} tem ${dir.cartas}.`
         : `Nunca vi ${esq.nome}. É uma estimativa: umas ${s.estimativa} cartas, pela média de ${s.base} guardadas. ${dir.nome} tem ${dir.cartas}.`) + placar;
     } else {
-      dica.textContent = telaMais ? `Guardado: ${telaMais.esq.nome} ${telaMais.esq.cartas} · ${telaMais.dir.nome} ${telaMais.dir.cartas}` : 'Ligue o Ao vivo antes de começar: são só 10 segundos por palpite.';
+      dica.textContent = telaMais ? `${telaMais.esq.cartas === telaMais.dir.cartas ? '🟰 Empate' : telaMais.esq.cartas > telaMais.dir.cartas ? '⬆️ Era MAIS' : '⬇️ Era MENOS'}: ${telaMais.esq.nome} ${telaMais.esq.cartas} · ${telaMais.dir.nome} ${telaMais.dir.cartas}` : 'Ligue o Ao vivo antes de começar: são só 10 segundos por palpite.';
       info.textContent = `Cada carta que aparece com número fica guardada para as próximas partidas.${placar}`;
     }
     if (telaColecao) {
@@ -775,7 +775,12 @@ const Jogos = (() => {
         return;
       }
       marcaMais = marca;
+      const repetida = telaMais && !lida.pergunta && !telaMais.pergunta && telaMais.esq.nome === lida.esq.nome && telaMais.esq.cartas === lida.esq.cartas;
       telaMais = lida;
+      if (continuo && repetida) {
+        lida.salva = true;
+        guardarMais(lida.esq);
+      }
       guardarMais(lida.dir);
       if (lida.pergunta) palpiteMais = { ...lida, sugestao: Mais.sugerir(dados.cartasMais, lida.esq, lida.dir, HOJE(), dados.cartasVistas) };
       else if (!continuo) {

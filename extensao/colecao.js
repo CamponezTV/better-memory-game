@@ -74,7 +74,7 @@ const Colecao = (() => {
     return cartas.map((c) => {
       const x = c.dir - largura;
       return { donos: c.donos, querem: c.querem || 0, obra: c.obra || 0, dir: c.dir, cy: c.cy, nome: { x: x + 13.5 * u, y: c.cy - 25.5 * u, w: Math.min(largura * 0.68, largura - 45 * u), h: 15 * u } };
-    }).filter((c) => c.donos !== undefined && c.nome.x >= 0 && c.nome.y >= 0
+    }).filter((c) => c.donos !== undefined && c.nome.x >= 0 && c.nome.y >= 0 && c.nome.w > h * 3 && (c.donos > 1 || c.querem || c.obra)
       && !incompletos.some((n) => Math.abs(n.cy - c.cy) < h * 4.2 && n.dir < c.dir + h && n.dir > c.dir - h * 12));
   }
 

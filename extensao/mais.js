@@ -2,6 +2,7 @@ const Mais = (() => {
   const COR_NUMERO = [34, 179, 163];
   const DISTANCIA = 336;
   const ALTURA_TEXTO = 12;
+  const LARGURA_CARTA = 302;
   const PARECIDAS = ['aeocuqgd', 'ltif1jr', 'bh', 'nmrwuv', 'vy'];
   const RAZAO_INICIAL = Math.log(1.6);
   const DESVIO_RAZAO = 0.6;
@@ -86,8 +87,25 @@ const Mais = (() => {
     return null;
   }
 
+  function escalaDaCarta(px, cx, fim, u) {
+    const claro = (x, y) => {
+      const i = (y * px.width + x) * 4;
+      return x >= 0 && x < px.width && y >= 0 && Math.max(px.data[i], px.data[i + 1], px.data[i + 2]) > 38;
+    };
+    const larguras = [];
+    for (let y = fim; y > fim - 5 * u; y--) {
+      let a = Math.round(cx), b = a;
+      while (claro(a - 1, y) || claro(a - 2, y)) a--;
+      while (claro(b + 1, y) || claro(b + 2, y)) b++;
+      larguras.push(b - a + 1);
+    }
+    const nova = Math.max(...larguras) / LARGURA_CARTA;
+    return nova > u * 0.8 && nova < u * 1.6 ? nova : u;
+  }
+
   function localizar(px) {
-    const nums = acharNumeros(px).map((n) => ({ ...n, fim: fimDaCarta(px, n.cx, n.y, n.u) })).filter((n) => n.fim !== null);
+    const nums = acharNumeros(px).map((n) => ({ ...n, fim: fimDaCarta(px, n.cx, n.y, n.u) })).filter((n) => n.fim !== null)
+      .map((n) => ({ ...n, u: escalaDaCarta(px, n.cx, n.fim, n.u) }));
     for (const dir of nums) {
       const u = dir.u, alvo = dir.cx - DISTANCIA * u;
       const esq = nums.find((n) => n !== dir && Math.abs(n.cx - alvo) < 25 * u && Math.abs(n.y - dir.y) < 40 * u);
@@ -96,10 +114,11 @@ const Mais = (() => {
       if (tinta(px, alvo - 150 * u, fim + 5 * u, alvo + 150 * u, fim + 26 * u) < 20) continue;
       const base = Math.max(dir.y + dir.h, esq ? esq.y + esq.h : 0) + 7 * u;
       const bloco = (cx, f) => ({ x: Math.max(0, cx - 158 * u), y: f + 5 * u, w: 316 * u, h: Math.min(px.height, base) - f - 5 * u });
+      const numero = (n) => ({ x: Math.max(0, n.cx - 80 * u), y: n.y - 5 * u, w: 160 * u, h: 23 * u });
       return {
         u,
-        esq: { bloco: bloco(alvo, fim), conhecida: Boolean(esq) },
-        dir: { bloco: bloco(dir.cx, dir.fim), conhecida: true },
+        esq: { bloco: bloco(alvo, fim), conhecida: Boolean(esq), numero: esq ? numero(esq) : null },
+        dir: { bloco: bloco(dir.cx, dir.fim), conhecida: true, numero: numero(dir) },
       };
     }
     return null;
@@ -117,12 +136,29 @@ const Mais = (() => {
     return s;
   }
 
+  function numeroDaLinha(l) {
+    const m = l.trim().replace(/(\d)[.,\s](?=\d{3}\b)/g, '$1').match(/^\D{0,2}(\d+)\s*\S*$/);
+    return m ? Number(m[1]) : null;
+  }
+
+  async function confirmarNumero(imagem, lado, u, primeiro) {
+    const votos = primeiro === null ? [] : [primeiro];
+    for (const [escala, contraste] of [[5, 1.6], [2.6, 1.35], [4.2, 1.2], [3, 1.8]]) {
+      const linhas = await Texto.lerBloco(imagem, lado.numero, contraste, Math.max(1.3, escala / u));
+      const valor = linhas.map(numeroDaLinha).find((v) => v !== null);
+      if (valor === undefined) continue;
+      if (votos.includes(valor)) return valor;
+      votos.push(valor);
+    }
+    return null;
+  }
+
   async function lerLado(imagem, lado, u) {
     const linhas = (await Texto.lerBloco(imagem, lado.bloco, 1.35, Math.max(1.5, Math.min(5, 3.5 / u)))).map((l) => l.trim()).filter((l) => /[\p{L}\p{N}]/u.test(l));
     const k = linhas.findIndex((l) => /cart[a-z]{1,3}\W*$/i.test(l));
     const nome = (k < 0 ? linhas.slice(0, lado.conhecida ? 0 : 1) : linhas.slice(0, k)).join(' ').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}.!?)]+$/gu, '').trim();
-    const m = k >= 0 && lado.conhecida ? linhas[k].replace(/(\d)[.,\s](?=\d{3}\b)/g, '$1').match(/^\D{0,2}(\d+)\s*\S*$/) : null;
-    return { nome, cartas: m ? Number(m[1]) : null };
+    const cartas = nome && lado.numero ? await confirmarNumero(imagem, lado, u, k >= 0 ? numeroDaLinha(linhas[k]) : null) : null;
+    return { nome, cartas };
   }
 
   async function ler(imagem, local) {
