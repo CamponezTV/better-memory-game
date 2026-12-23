@@ -60,8 +60,9 @@
 
 <section data-painel="arena" hidden>
   <div id="arenaDica" class="caixa"></div>
-  <label class="dica">Priorizar <select id="criterioArena"><option value="soma">Soma</option><option value="forca">Força</option><option value="fama">Fama</option><option value="desejo">Desejo</option></select></label>
+  <label class="dica">Escolha <select id="posicaoArena"><option value="0">automática</option><option value="1">1 de 5</option><option value="2">2 de 5</option><option value="3">3 de 5</option><option value="4">4 de 5</option><option value="5">5 de 5</option></select></label>
   <div id="arenaCartas" class="cartas tres"></div>
+  <div id="arenaExtra" class="dica"></div>
 </section>
 
 <section data-painel="duelo" hidden>
@@ -100,6 +101,7 @@
 <script src="visao.js"></script>
 <script src="digitos.js"></script>
 <script src="leitor.js"></script>
+<script src="arena.js"></script>
 <script src="jogos.js"></script>
 <script src="painel.js"></script>
 </body>

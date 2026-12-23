@@ -12,7 +12,7 @@ Instalação:
 
 Abas do painel (escolha a do jogo que está aberto):
 - **Memória**: anota as cartas viradas e sugere qual abrir.
-- **Arena**: lê Força, Fama e Desejo das 3 cartas e destaca a de maior soma (ou do atributo que você priorizar).
+- **Arena**: na escolha, indica a carta que mais combina com a posição no time (nas rodadas 1, 3 e 5 você escolhe o atributo; nas 2 e 4, o adversário). Na batalha, indica o atributo com mais chance de vencer. As chances são estimadas com as cartas da Arena já vistas.
 - **Duelo**: só para montar o time. Vá passando as páginas da coleção e o painel guarda as melhores 5 e as próximas da lista.
 - **Quem é?** (rascunho): você marca a foto, salva nome e obra no álbum, e o painel compara a foto pixelada com o que já foi salvo. Se rolar a página, marque a foto de novo.
 

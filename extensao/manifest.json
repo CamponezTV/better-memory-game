@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ajudante da Cartinha",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Painel lateral que ajuda nos minijogos da Cartinha a partir de capturas da tela.",
   "permissions": ["sidePanel", "activeTab", "desktopCapture"],
   "host_permissions": ["<all_urls>"],
