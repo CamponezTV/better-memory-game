@@ -89,5 +89,26 @@ const Texto = (() => {
     return nomes;
   }
 
-  return { iniciar, acharEtiquetas, lerObras };
+  async function lerFaixa(imagem, r) {
+    const escala = 4, margem = 16;
+    const c = document.createElement('canvas');
+    c.width = Math.round(r.w * escala) + margem * 2;
+    c.height = Math.round(r.h * escala) + margem * 2;
+    const cx = c.getContext('2d', { willReadFrequently: true });
+    cx.imageSmoothingQuality = 'high';
+    cx.fillStyle = '#15161a';
+    cx.fillRect(0, 0, c.width, c.height);
+    cx.drawImage(imagem, r.x, r.y, r.w, r.h, margem, margem, c.width - margem * 2, c.height - margem * 2);
+    const im = cx.getImageData(0, 0, c.width, c.height);
+    for (let i = 0; i < im.data.length; i += 4) {
+      const v = 255 - Math.max(0, Math.min(255, (Math.max(im.data[i], im.data[i + 1], im.data[i + 2]) - 45) * 1.35));
+      im.data[i] = im.data[i + 1] = im.data[i + 2] = v;
+    }
+    cx.putImageData(im, 0, 0);
+    const w = await iniciar();
+    const { data } = await w.recognize(c);
+    return data.text.replace(/\s+/g, ' ').trim();
+  }
+
+  return { iniciar, acharEtiquetas, lerObras, lerFaixa };
 })();

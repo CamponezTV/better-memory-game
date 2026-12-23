@@ -8,12 +8,16 @@ const Jogos = (() => {
   const CORTE_PIXELADA = 0.75;
 
   const $ = (s) => document.querySelector(s);
-  const dados = Object.assign({ aba: 'memoria', baseArena: [], triosArena: [], criterioDuelo: 'soma', colecao: [], lidas: 0, album: [], obras: {} }, carregar());
+  const dados = Object.assign({ aba: 'memoria', baseArena: [], triosArena: [], rodadasArena: [], partidaArena: 1, batalhaArena: 1, criterioDuelo: 'soma', colecao: [], lidas: 0, album: [], obras: {} }, carregar());
 
   let imagem = null;
   let ultimaLeitura = 0;
   let leituraAnterior = '';
   let arena = null;
+  let faixaLida = null;
+  let lendoFaixa = false;
+  let falhasFaixa = 0;
+  let vistaNaBatalha = [];
   let foto = null;
   if (dados.versaoObras !== 2) Object.assign(dados, { obras: {}, versaoObras: 2 });
   let vistosMudae = [];
@@ -77,9 +81,88 @@ const Jogos = (() => {
     return d;
   }
 
+  function ladoALado(t) {
+    if (t.length !== 2 || Math.abs(t[0].y - t[1].y) > t[0].h) return false;
+    const vao = (t[1].dir - t[0].dir) / t[0].passo;
+    return vao > 12.5 && vao < 17;
+  }
+
+  function rodadasArena() {
+    return [...Arena.RODADAS_INICIAIS, ...dados.rodadasArena];
+  }
+
+  function guardarRodada(r) {
+    const ultima = dados.rodadasArena[dados.rodadasArena.length - 1];
+    const daPartida = ultima && ultima.partida === dados.partidaArena ? ultima : null;
+    if (daPartida && ['rodada', 'atributo', 'meu', 'dele'].every((k) => daPartida[k] === r[k])) return false;
+    if (!daPartida) dados.batalhaArena = 1;
+    else if (r.rodada <= daPartida.rodada) dados.batalhaArena = daPartida.batalha + 1;
+    const vista = [...vistaNaBatalha].reverse().find((v) => v[r.atributo] === r.meu && v.rodada !== r.rodada + 1);
+    dados.rodadasArena = [...dados.rodadasArena, {
+      ...r,
+      partida: dados.partidaArena,
+      batalha: dados.batalhaArena,
+      quem: vista ? vista.vez : null,
+      carta: vista ? { forca: vista.forca, fama: vista.fama, desejo: vista.desejo } : null,
+    }].slice(-300);
+    salvar();
+    return true;
+  }
+
+  async function lerResultado(img, px, trinca) {
+    const f = Arena.faixaResultado(trinca);
+    if (lendoFaixa || f.x < 0 || f.y < 0 || f.x + f.w > img.width) return;
+    let marca = 0;
+    for (let y = Math.round(f.y); y < f.y + f.h; y++) {
+      for (let x = Math.round(f.x); x < f.x + f.w; x++) {
+        const i = (y * img.width + x) * 4;
+        if (Math.max(px.data[i], px.data[i + 1]) > 120) marca = (marca * 31 + Math.round(x - f.x) * 7 + Math.round(y - f.y)) % 1000000007;
+      }
+    }
+    if (!marca || marca === faixaLida) return;
+    lendoFaixa = true;
+    try {
+      const r = Arena.interpretarResultado(await Texto.lerFaixa(img, f));
+      if (r) {
+        faixaLida = marca;
+        falhasFaixa = 0;
+        const atual = vistaNaBatalha[vistaNaBatalha.length - 1];
+        if (atual && !atual.rodada && (vistaNaBatalha.length > 1 || atual[r.atributo] !== r.meu)) atual.rodada = r.rodada + 1;
+        if (guardarRodada(r)) renderArena();
+      } else if (++falhasFaixa >= 4) {
+        faixaLida = marca;
+        falhasFaixa = 0;
+      }
+    } catch (e) {
+      status(`Não consegui ler o resultado da rodada: ${e && e.message ? e.message : e}`);
+    } finally {
+      lendoFaixa = false;
+    }
+  }
+
+  function verCartaNaBatalha(c, vez) {
+    const u = vistaNaBatalha[vistaNaBatalha.length - 1];
+    if (u && u.forca === c.forca && u.fama === c.fama && u.desejo === c.desejo) {
+      u.vez = vez;
+      return;
+    }
+    vistaNaBatalha = [...vistaNaBatalha, { forca: c.forca, fama: c.fama, desejo: c.desejo, vez, rodada: 0 }].slice(-3);
+  }
+
+  function listarRodadas(box) {
+    const desta = dados.rodadasArena.filter((r) => r.partida === dados.partidaArena);
+    if (!desta.length) return;
+    box.appendChild(elemento('div', '', 'Nesta partida:'));
+    desta.slice(-15).forEach((r) => {
+      const fim = r.meu > r.dele ? '✅' : r.meu === r.dele ? '➖' : '❌';
+      const quem = r.quem === 'minha' ? ' · você escolheu' : r.quem === 'dele' ? ' · ele escolheu' : '';
+      box.appendChild(elemento('div', '', `${fim} Batalha ${r.batalha}, rodada ${r.rodada}: ${Arena.NOMES[r.atributo]} ${r.meu} × ${r.dele}${quem}`));
+    });
+  }
+
   function lerArena(img, nums) {
     const t = Leitor.trincasVerticais(nums);
-    if (t.length === 1) {
+    if (t.length === 1 || ladoALado(t)) {
       const vez = Arena.lerVez(img, t[0]);
       return vez && { tipo: 'batalha', vez, cartas: [{ ...t[0], x: t[0].dir }] };
     }
@@ -125,23 +208,29 @@ const Jogos = (() => {
       return;
     }
     const base = baseArena();
+    const rodadas = rodadasArena();
     const pct = (x) => `${Math.round(x * 100)}%`;
-    const rodape = `Chances estimadas com ${base.length} cartas da Arena já vistas; melhoram conforme você joga.`;
+    const rodape = `Chances estimadas com ${base.length} cartas e ${rodadas.length} rodadas já vistas; melhoram conforme você joga.`;
 
     if (arena.tipo === 'batalha') {
       const c = arena.cartas[0];
-      const ordem = Arena.melhorAtributo(c, base);
+      const ordem = Arena.melhorAtributo(c, base, rodadas, dados.partidaArena);
+      const lembradas = Arena.lembrancas(c, rodadas, dados.partidaArena);
+      const antes = lembradas.slice(-1)[0];
+      const { escolha, motivo } = Arena.escolherAtributo(ordem, lembradas);
+      const memoria = antes ? ` Na batalha ${antes.batalha}, esta carta ${antes.meu > antes.dele ? 'venceu' : antes.meu === antes.dele ? 'empatou' : 'perdeu'} com ${Arena.NOMES[antes.atributo]} (${antes.meu} × ${antes.dele}).` : '';
       box.appendChild(cartao(c, true));
       dica.textContent = arena.vez === 'minha'
-        ? `💡 Sua vez: escolha ${ordem[0].nome} (${c[ordem[0].atributo]}), chance de ${pct(ordem[0].chance)}.`
-        : '⏳ Vez do adversário: ele escolhe o atributo.';
+        ? `💡 Sua vez: escolha ${escolha.nome} (${c[escolha.atributo]}), chance de ${pct(escolha.chance)}.${memoria}${motivo}`
+        : `⏳ Vez do adversário: ele escolhe o atributo.${memoria}`;
       extra.textContent = `${arena.vez === 'minha' ? `${ordem.map((o) => `${o.nome} ${pct(o.chance)}`).join(' · ')}. ` : ''}${rodape}`;
+      listarRodadas(extra);
       return;
     }
 
     const manual = Number($('#posicaoArena').value);
     const posicao = manual || arena.posicao;
-    const notas = arena.cartas.map((c) => Arena.nota(c, posicao, base));
+    const notas = arena.cartas.map((c) => Arena.nota(c, posicao, base, rodadas));
     const max = Math.max(...notas);
     const k = notas.indexOf(max);
     const c = arena.cartas[k];
@@ -153,10 +242,10 @@ const Jogos = (() => {
     });
     if (!posicao) dica.textContent = `💡 Carta ${k + 1} (${lugar}). Não vi qual é a escolha: mostre a fileira do time embaixo ou selecione o número.`;
     else if (Arena.minhaVez(posicao)) {
-      const a = Arena.melhorAtributo(c, base)[0];
+      const a = Arena.melhorAtributo(c, base, rodadas)[0];
       dica.textContent = `💡 Escolha ${posicao}: carta ${k + 1} (${lugar}). Nessa rodada você escolhe o atributo, e o melhor dela é ${a.nome} (${c[a.atributo]}).`;
     } else dica.textContent = `💡 Escolha ${posicao}: carta ${k + 1} (${lugar}). Nessa rodada quem escolhe é o adversário, e ela é a que melhor se defende.`;
-    extra.textContent = `${Arena.valeTrocar(max, posicao, base) ? 'As 3 estão fracas: se ainda tiver troca, vale usar. ' : ''}${rodape}`;
+    extra.textContent = `${Arena.valeTrocar(max, posicao, base, rodadas) ? 'As 3 estão fracas: se ainda tiver troca, vale usar. ' : ''}${rodape}`;
   }
 
   function mesma(a, b) {
@@ -382,12 +471,23 @@ const Jogos = (() => {
 
     if (dados.aba === 'arena') {
       if (!lido) {
-        if (Leitor.trincasVerticais(nums).length === 2) {
+        const lidas = Leitor.trincasVerticais(nums);
+        if (lidas.length === 2 && !ladoALado(lidas)) {
           status(`⚠️ Só consegui ler 2 das 3 cartas.${arena ? ' A sugestão acima é da leitura anterior.' : ''} Deixe os números das três visíveis ou use Capturar.`);
           return;
         }
         if (!continuo) status('Não achei os números da Arena. Deixe Força, Fama e Desejo visíveis.');
         return;
+      }
+      if (lido.tipo === 'batalha') {
+        verCartaNaBatalha(cartas[0], lido.vez);
+        lerResultado(imagem, px, cartas[0]);
+      } else if (vistaNaBatalha.length || dados.rodadasArena.some((r) => r.partida === dados.partidaArena)) {
+        vistaNaBatalha = [];
+        faixaLida = null;
+        dados.partidaArena++;
+        dados.batalhaArena = 1;
+        salvar();
       }
       const resumo = (l) => l && [l.tipo, l.vez, l.posicao, ...l.cartas.map((c) => [c.forca, c.fama, c.desejo].join())].join('|');
       if (continuo && resumo(arena) === resumo(lido)) {
@@ -413,7 +513,7 @@ const Jogos = (() => {
     dados.aba = aba;
     leituraAnterior = '';
     salvar();
-    if (aba === 'quem') Texto.iniciar().catch(() => {});
+    if (aba === 'quem' || aba === 'arena') Texto.iniciar().catch(() => {});
     document.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
     document.querySelectorAll('[data-painel]').forEach((p) => { p.hidden = p.dataset.painel !== aba; });
     status('');

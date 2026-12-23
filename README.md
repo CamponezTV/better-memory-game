@@ -12,7 +12,7 @@ Instalação:
 
 Abas do painel (escolha a do jogo que está aberto):
 - **Memória**: anota as cartas viradas e sugere qual abrir.
-- **Arena**: na escolha, indica a carta que mais combina com a posição no time (nas rodadas 1, 3 e 5 você escolhe o atributo; nas 2 e 4, o adversário). Na batalha, indica o atributo com mais chance de vencer. As chances são estimadas com as cartas da Arena já vistas.
+- **Arena**: na escolha, indica a carta que mais combina com a posição no time (nas rodadas 1, 3 e 5 você escolhe o atributo; nas 2 e 4, o adversário). Na batalha, indica o atributo com mais chance de vencer. Ele lê a linha com o resultado de cada rodada (atributo, os dois valores e quem venceu), mostra o histórico da partida e usa essas rodadas para corrigir as chances: um atributo que perdeu com a mesma carta cai na próxima batalha e, se houver outro com chance próxima, a sugestão troca. As chances são estimadas com as cartas e rodadas da Arena já vistas.
 - **Duelo**: só para montar o time. Vá passando as páginas da coleção e o painel guarda as melhores 5 e as próximas da lista.
 - **Quem é?**: guarda a foto pixelada sozinho. Quando o jogo mostra as obras, o painel lê os nomes na imagem e preenche o campo (dá para digitar também, separando por vírgula). Clique em "Achar no Mudae": o painel abre uma aba do Mudae, percorre os personagens dessas obras comparando com a foto, fecha a aba e volta ao jogo com o nome mais parecido. Só as obras digitadas são abertas, e só os links delas ficam guardados. O álbum guarda apenas os personagens que você salvar. Na Cartinha nada é lido do código nem clicado.
 

@@ -6,6 +6,17 @@ const Arena = (() => {
     [50, 76, 36], [66, 79, 52], [42, 77, 30], [34, 78, 59],
   ].map(([forca, fama, desejo]) => ({ forca, fama, desejo }));
 
+  const RODADAS_INICIAIS = [
+    { rodada: 1, atributo: 'fama', meu: 79, dele: 80, quem: 'minha' },
+    { rodada: 2, atributo: 'fama', meu: 80, dele: 77, quem: 'dele' },
+    { rodada: 3, atributo: 'fama', meu: 79, dele: 77, quem: 'minha' },
+    { rodada: 1, atributo: 'fama', meu: 79, dele: 81, quem: null },
+  ];
+  const PESO_ESTIMATIVA = 4;
+  const PESO_ESCOLHA_DELE = 0.4;
+  const PESO_MESMA_CARTA = 2;
+  const MARGEM_TROCA = 0.12;
+
   const soma = (c) => c.forca + c.fama + c.desejo;
   const minhaVez = (posicao) => posicao % 2 === 1;
 
@@ -19,29 +30,74 @@ const Arena = (() => {
     return rivais.reduce((s, { c, peso }) => s + peso * (carta[atributo] > c[atributo] ? 1 : carta[atributo] === c[atributo] ? 0.5 : 0), 0);
   }
 
-  function melhorAtributo(carta, base) {
+  const vence = (meu, dele) => (meu > dele ? 1 : meu === dele ? 0.5 : 0);
+  const mesmaCarta = (a, b) => Boolean(a && b) && ATRIBUTOS.every((k) => a[k] === b[k]);
+
+  function comHistorico(estimativa, carta, atributo, rodadas, partida) {
+    let pesos = PESO_ESTIMATIVA, total = PESO_ESTIMATIVA * estimativa;
+    rodadas.forEach((r) => {
+      if (r.atributo !== atributo) return;
+      const p = partida && r.partida === partida && mesmaCarta(r.carta, carta) ? PESO_MESMA_CARTA : r.quem === 'minha' ? 1 : PESO_ESCOLHA_DELE;
+      pesos += p;
+      total += p * vence(carta[atributo], r.dele);
+    });
+    return total / pesos;
+  }
+
+  function lembrancas(carta, rodadas, partida) {
+    return rodadas.filter((r) => partida && r.partida === partida && mesmaCarta(r.carta, carta));
+  }
+
+  function escolherAtributo(ordem, antes) {
+    const perdeu = (o) => antes.some((r) => r.atributo === o.atributo && r.meu < r.dele);
+    if (!perdeu(ordem[0])) return { escolha: ordem[0], motivo: '' };
+    const outro = ordem.find((o) => !perdeu(o) && ordem[0].chance - o.chance <= MARGEM_TROCA);
+    return outro
+      ? { escolha: outro, motivo: ` Troquei porque ${ordem[0].nome} já perdeu com esta carta.` }
+      : { escolha: ordem[0], motivo: ' Mesmo assim, os outros atributos dela têm chance bem menor.' };
+  }
+
+  function interpretarResultado(texto) {
+    const t = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const m = t.match(/rodada\s*([1-5])\D{0,4}\s*(forca|fama|desejo)\s*(\d{1,3})\s*[^\d\s]{1,2}\s*(\d{1,3})(?!\d)(.*)$/);
+    if (!m) return null;
+    const meu = Number(m[3]), dele = Number(m[4]);
+    if (meu > 100 || dele > 100) return null;
+    const fim = /voce/.test(m[5]) ? 1 : /empat/.test(m[5]) ? 0.5 : /\bele\b/.test(m[5]) ? 0 : null;
+    if (fim === null || fim !== vence(meu, dele)) return null;
+    return { rodada: Number(m[1]), atributo: m[2], meu, dele };
+  }
+
+  function faixaResultado(trinca) {
+    const p = trinca.passo;
+    return { x: trinca.dir - p * 13.6, y: trinca.y - p * 11.55, w: p * 28, h: p * 1.35 };
+  }
+
+  function melhorAtributo(carta, base, rodadas = [], partida = 0) {
     const rivais = adversarios(base);
     return ATRIBUTOS
-      .map((a) => ({ atributo: a, nome: NOMES[a], chance: chance(carta, a, rivais) }))
+      .map((a) => ({ atributo: a, nome: NOMES[a], chance: comHistorico(chance(carta, a, rivais), carta, a, rodadas, partida) }))
       .sort((x, y) => y.chance - x.chance || carta[y.atributo] - carta[x.atributo]);
   }
 
-  function chanceDefendendo(carta, base) {
-    return adversarios(base).reduce((s, { c, peso }) => {
+  function chanceDefendendo(carta, base, rodadas = []) {
+    const estimativa = adversarios(base).reduce((s, { c, peso }) => {
       const a = ATRIBUTOS.reduce((m, k) => (c[k] > c[m] ? k : m), 'forca');
       return s + peso * (carta[a] > c[a] ? 1 : carta[a] === c[a] ? 0.5 : 0);
     }, 0);
+    const escolhas = rodadas.filter((r) => r.quem === 'dele');
+    return (PESO_ESTIMATIVA * estimativa + escolhas.reduce((s, r) => s + vence(carta[r.atributo], r.dele), 0)) / (PESO_ESTIMATIVA + escolhas.length);
   }
 
-  function nota(carta, posicao, base) {
-    const atacando = melhorAtributo(carta, base)[0].chance;
-    const defendendo = chanceDefendendo(carta, base);
+  function nota(carta, posicao, base, rodadas = []) {
+    const atacando = melhorAtributo(carta, base, rodadas)[0].chance;
+    const defendendo = chanceDefendendo(carta, base, rodadas);
     if (!posicao) return (atacando * 3 + defendendo * 2) / 5;
     return minhaVez(posicao) ? atacando : defendendo;
   }
 
-  function valeTrocar(melhorNota, posicao, base) {
-    const piores = base.filter((c) => nota(c, posicao, base) <= melhorNota).length / base.length;
+  function valeTrocar(melhorNota, posicao, base, rodadas = []) {
+    const piores = base.filter((c) => nota(c, posicao, base, rodadas) <= melhorNota).length / base.length;
     return 1 - piores ** 3 > 0.75;
   }
 
@@ -96,6 +152,6 @@ const Arena = (() => {
     return (b - r) / n > 12 ? 'minha' : null;
   }
 
-  return { INICIAL, NOMES, minhaVez, melhorAtributo, chanceDefendendo, nota, valeTrocar, lerPosicao, lerVez };
+  return { INICIAL, RODADAS_INICIAIS, NOMES, interpretarResultado, faixaResultado, escolherAtributo, lembrancas, minhaVez, melhorAtributo, chanceDefendendo, nota, valeTrocar, lerPosicao, lerVez };
 })();
 if (typeof module !== 'undefined') module.exports = Arena;
