@@ -8,7 +8,7 @@ const Jogos = (() => {
   const CORTE_PIXELADA = 0.75;
 
   const $ = (s) => document.querySelector(s);
-  const dados = Object.assign({ aba: 'memoria', baseArena: [], triosArena: [], rodadasArena: [], partidaArena: 1, batalhaArena: 1, criterioDuelo: 'soma', colecao: [], lidas: 0, album: [], obras: {} }, carregar());
+  const dados = Object.assign({ aba: 'memoria', baseArena: [], triosArena: [], rodadasArena: [], partidaArena: 1, batalhaArena: 1, criterioDuelo: 'soma', colecao: [], lidas: 0, album: [], obras: {}, obraDia: null, obrasExtras: [] }, carregar());
 
   let imagem = null;
   let ultimaLeitura = 0;
@@ -435,6 +435,115 @@ const Jogos = (() => {
     }
   }
 
+  const HOJE = () => new Date().toLocaleDateString('sv');
+  let lendoDicas = false;
+  let marcaDicas = '';
+  let sugestoesObra = [];
+
+  function obraDia() {
+    if (!dados.obraDia || dados.obraDia.dia !== HOJE()) {
+      dados.obraDia = { dia: HOJE(), erradas: [], certa: '', formato: '', tipo: '', desejo: '', tamanho: '', personagens: '', lidas: [] };
+      marcaDicas = '';
+    }
+    return dados.obraDia;
+  }
+
+  function renderObra() {
+    const o = obraDia();
+    const campos = { formato: '#obraFormato', tipo: '#obraTipo', desejo: '#obraDesejo', tamanho: '#obraTamanho', personagens: '#obraPersonagem' };
+    Object.entries(campos).forEach(([k, s]) => { if (document.activeElement !== $(s)) $(s).value = o[k]; });
+    $('#obraTipo').hidden = Boolean(o.formato) && o.formato !== 'musica';
+    const pessoas = o.personagens.split(',').map((t) => t.trim()).filter(Boolean);
+    sugestoesObra = Obra.sugerir({
+      formato: o.formato, tipo: o.formato === 'musica' ? o.tipo : '', desejo: o.desejo, tamanho: Obra.lerTamanho(o.tamanho), personagens: pessoas, erradas: o.erradas, extras: dados.obrasExtras,
+    });
+    const melhor = sugestoesObra[0];
+    const certeza = melhor && melhor.achados.length;
+    $('#obraDica').textContent = o.certa
+      ? `✅ A obra de hoje era ${o.certa}. Amanhã tem outra.`
+      : !o.formato && !pessoas.length
+        ? 'Abra a Obra do dia e capture, ou ligue o Auto ou o Ao vivo. Também dá para escolher o formato abaixo.'
+        : !melhor
+          ? 'Acabaram as opções com esses filtros. Tire algum ou adicione a obra que falta.'
+          : certeza
+            ? `💡 É bem provável: ${melhor.nome}. Tem ${melhor.achados.join(' e ')}.`
+            : pessoas.length
+              ? `Não achei ${pessoas.join(', ')} na minha lista. Chute: ${melhor.nome}.`
+              : `💡 Palpite: ${melhor.nome}. É um chute entre ${sugestoesObra.length} opções; as próximas dicas ajudam mais.`;
+    $('#obraLidas').textContent = [
+      o.lidas.length ? `Dicas lidas: ${o.lidas.map((d) => `${d.tipo}: ${d.texto || '(imagem)'}`).join(' · ')}.` : '',
+      o.erradas.length ? `Já erradas: ${o.erradas.join(', ')}.` : '',
+    ].filter(Boolean).join(' ');
+    $('#btnObraErrei').disabled = $('#btnObraAcertei').disabled = !melhor || Boolean(o.certa) || (!o.formato && !pessoas.length);
+    const lista = $('#obraLista');
+    lista.innerHTML = '';
+    if (o.certa || (!o.formato && !pessoas.length)) return;
+    sugestoesObra.slice(0, 8).forEach((s, i) => {
+      const l = elemento('div', 'pessoa' + (i ? '' : ' melhor'));
+      const t = elemento('div', 'texto');
+      const n = s.membros.length;
+      t.append(elemento('b', '', s.nome), elemento('span', 'dica', [Obra.TIPOS[s.tipo] || Obra.FORMATOS[s.formato], n ? `${n} na minha lista` : '', s.achados.join(', ')].filter(Boolean).join(' · ')));
+      const certo = elemento('button', '', '✅');
+      certo.title = 'Era essa';
+      certo.onclick = () => fecharObra(s.nome);
+      const x = elemento('button', '', '❌');
+      x.title = 'Errei com essa';
+      x.onclick = () => errarObra(s.nome);
+      l.append(t, certo, x);
+      lista.appendChild(l);
+    });
+  }
+
+  function errarObra(nome) {
+    obraDia().erradas.push(nome);
+    salvar();
+    renderObra();
+  }
+
+  function fecharObra(nome) {
+    obraDia().certa = nome;
+    salvar();
+    renderObra();
+  }
+
+  async function processarObra(continuo) {
+    if (lendoDicas) return;
+    const px = pixels(imagem);
+    const caixas = Obra.acharCaixas(px);
+    const marca = caixas.map((c) => {
+      let s = 0;
+      for (let y = Math.round(c.y); y < c.y + c.h; y += 2) for (let x = Math.round(c.x); x < c.x + c.w; x += 3) if (px.data[(y * px.width + x) * 4 + 1] > 110) s = (s * 31 + (x - Math.round(c.x)) * 7 + y - Math.round(c.y)) % 1000000007;
+      return s;
+    }).join();
+    if (continuo && (!marca || marca === marcaDicas)) return;
+    lendoDicas = true;
+    try {
+      const lidas = await Obra.lerDicas(imagem, caixas);
+      marcaDicas = marca;
+      if (!lidas.length) {
+        if (!continuo) status('Não achei as dicas. Deixe a caixa "Dica 1 de 6" inteira na tela.');
+        return;
+      }
+      const o = obraDia();
+      const texto = (tipo) => lidas.filter((d) => d.tipo === tipo && d.texto).map((d) => d.texto);
+      o.lidas = lidas;
+      const [formato] = texto('formato').map(Obra.lerFormato).filter(Boolean);
+      const [tamanho] = texto('tamanho');
+      const [desejo] = texto('desejo').map(Obra.lerDesejo).filter(Boolean);
+      if (formato) o.formato = formato;
+      if (tamanho && Obra.lerTamanho(tamanho)) o.tamanho = tamanho;
+      if (desejo) o.desejo = desejo;
+      if (texto('personagem').length) o.personagens = texto('personagem').map((t) => t.replace(/,/g, ' ')).join(', ');
+      salvar();
+      renderObra();
+      status(`${lidas.length} dica(s) lida(s).`);
+    } catch (e) {
+      status(`Não consegui ler as dicas: ${e && e.message ? e.message : e}`);
+    } finally {
+      lendoDicas = false;
+    }
+  }
+
   function desenharFoto() {
     if (!imagem) return;
     const tela = $('#telaFoto');
@@ -457,6 +566,11 @@ const Jogos = (() => {
 
     if (dados.aba === 'quem') {
       processarQuem(continuo, url);
+      return;
+    }
+
+    if (dados.aba === 'obra') {
+      processarObra(continuo);
       return;
     }
 
@@ -513,7 +627,8 @@ const Jogos = (() => {
     dados.aba = aba;
     leituraAnterior = '';
     salvar();
-    if (aba === 'quem' || aba === 'arena') Texto.iniciar().catch(() => {});
+    if (aba === 'obra') renderObra();
+    if (['quem', 'arena', 'obra'].includes(aba)) Texto.iniciar().catch(() => {});
     document.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
     document.querySelectorAll('[data-painel]').forEach((p) => { p.hidden = p.dataset.painel !== aba; });
     status('');
@@ -596,6 +711,25 @@ const Jogos = (() => {
     if (r.semObra.length) avisos.push(`Não achei no Mudae: ${r.semObra.join(', ')}.`);
     avisos.push(`${r.total} personagem(ns) comparado(s)${r.extras ? ` e ${r.extras} foto(s) extra(s)` : ''}.`);
     status(avisos.join(' '));
+  };
+  [['', 'Formato: não sei'], ...Object.entries(Obra.FORMATOS)].forEach(([v, t]) => $('#obraFormato').add(new Option(t, v)));
+  [['', 'Todos os tipos'], ...Object.entries(Obra.TIPOS).filter(([, t]) => t)].forEach(([v, t]) => $('#obraTipo').add(new Option(t, v)));
+  [['formato', '#obraFormato'], ['tipo', '#obraTipo'], ['desejo', '#obraDesejo'], ['tamanho', '#obraTamanho'], ['personagens', '#obraPersonagem']].forEach(([k, s]) => {
+    $(s).oninput = (e) => { obraDia()[k] = e.target.value; salvar(); renderObra(); };
+  });
+  $('#btnObraErrei').onclick = () => { if (sugestoesObra[0]) errarObra(sugestoesObra[0].nome); };
+  $('#btnObraAcertei').onclick = () => { if (sugestoesObra[0]) fecharObra(sugestoesObra[0].nome); };
+  $('#btnObraZerar').onclick = () => { dados.obraDia = null; salvar(); renderObra(); };
+  $('#obraNova').onsubmit = (e) => {
+    e.preventDefault();
+    const nome = $('#obraNovaNome').value.trim();
+    if (!nome) return;
+    const membros = $('#obraNovaMembros').value.split(',').map((t) => t.trim()).filter(Boolean);
+    dados.obrasExtras = [...dados.obrasExtras.filter((o) => o.nome !== nome), { nome, formato: obraDia().formato || 'musica', membros }];
+    $('#obraNovaNome').value = $('#obraNovaMembros').value = '';
+    salvar();
+    renderObra();
+    status(`${nome} adicionada à lista.`);
   };
   $('#quemForm').onsubmit = (e) => {
     e.preventDefault();

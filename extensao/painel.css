@@ -71,7 +71,7 @@ summary { cursor: pointer; color: var(--suave); font-weight: 600; }
 #vazio { padding: 16px; text-align: center; color: var(--suave); }
 #status { margin-top: 10px; min-height: 1.4em; }
 [hidden] { display: none !important; }
-.abas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 10px; }
+.abas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 10px; }
 .abas button { padding: 7px 2px; }
 input {
   width: 100%; background: #08040d; color: var(--texto); border: 1px solid #4b3166;
@@ -98,3 +98,7 @@ input {
 .pessoa img { width: 40px; border-radius: 4px; }
 .pessoa .texto { flex: 1; display: grid; }
 #telaFoto { width: 100%; display: block; margin-top: 10px; border-radius: 8px; cursor: crosshair; }
+.filtros { grid-template-columns: 1fr 1fr; margin-top: 10px; }
+.filtros #obraPersonagem { grid-column: 1 / -1; }
+.filtros select { width: 100%; }
+details .campos { margin-top: 8px; }

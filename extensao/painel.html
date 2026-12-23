@@ -17,6 +17,7 @@
     <button data-aba="arena">Arena</button>
     <button data-aba="duelo">Duelo</button>
     <button data-aba="quem">Quem é?</button>
+    <button data-aba="obra">Obra</button>
   </nav>
   <div class="linha botoes">
     <button id="btnVivo" class="principal" title="Acompanha a aba do jogo como vídeo, vários quadros por segundo">🎥 Ao vivo: off</button>
@@ -76,6 +77,32 @@
   <div id="dueloReservas" class="cartas cinco"></div>
 </section>
 
+<section data-painel="obra" hidden>
+  <div id="obraDica" class="caixa"></div>
+  <div id="obraLidas" class="dica"></div>
+  <div class="linha botoes">
+    <button id="btnObraErrei" class="principal">❌ Errei, próxima</button>
+    <button id="btnObraAcertei">✅ Era essa</button>
+    <button id="btnObraZerar">Recomeçar</button>
+  </div>
+  <div class="campos filtros">
+    <select id="obraFormato" title="Formato"></select>
+    <select id="obraTipo" title="Tipo"></select>
+    <select id="obraDesejo" title="Quanto é desejada"><option value="">Desejada: não sei</option><option value="muito">Muito desejada</option><option value="pouco">Pouco desejada</option></select>
+    <input id="obraTamanho" placeholder="Tamanho (ex.: 5 ou 10-20)" autocomplete="off">
+    <input id="obraPersonagem" placeholder="Personagem da dica (pode separar por vírgula)" autocomplete="off">
+  </div>
+  <div id="obraLista"></div>
+  <details>
+    <summary>Adicionar obra que falta</summary>
+    <form id="obraNova" class="campos">
+      <input id="obraNovaNome" placeholder="Nome da obra" autocomplete="off">
+      <input id="obraNovaMembros" placeholder="Personagens ou integrantes, por vírgula (opcional)" autocomplete="off">
+      <button>Adicionar no formato escolhido acima</button>
+    </form>
+  </details>
+</section>
+
 <section data-painel="quem" hidden>
   <div id="quemDica" class="caixa"></div>
   <div id="quemTopo">
@@ -116,6 +143,8 @@
 <script src="lib/tesseract.min.js"></script>
 <script src="texto.js"></script>
 <script src="busca.js"></script>
+<script src="catalogo.js"></script>
+<script src="obra.js"></script>
 <script src="jogos.js"></script>
 <script src="painel.js"></script>
 </body>
