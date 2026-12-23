@@ -4,6 +4,7 @@ const Jogos = (() => {
   const INTERVALO_LEITURA = 300;
   const LIMIAR_MESMA = 14;
   const LIMIAR_FOTO = 20;
+  const LIMIAR_EXTRA = 12;
   const CORTE_PIXELADA = 0.75;
 
   const $ = (s) => document.querySelector(s);
@@ -14,6 +15,7 @@ const Jogos = (() => {
   let leituraAnterior = '';
   let arena = null;
   let foto = null;
+  if (dados.versaoObras !== 2) Object.assign(dados, { obras: {}, versaoObras: 2 });
   let vistosMudae = [];
   let lendoObras = false;
   let etiquetasLidas = '';
@@ -220,19 +222,21 @@ const Jogos = (() => {
     return l;
   }
 
+  const bateu = (c) => c.d <= (c.extra ? LIMIAR_EXTRA : LIMIAR_FOTO);
+
   function renderQuem() {
     const album = dados.album
       .map((p) => ({ p, d: foto ? Quem.diferenca(foto.v, p.v) : Infinity }))
       .sort((a, b) => a.d - b.d);
     const conhecido = album.length && album[0].d <= LIMIAR_FOTO ? album[0].p : null;
-    const melhor = vistosMudae.length && vistosMudae[0].d <= LIMIAR_FOTO ? vistosMudae[0] : null;
+    const melhor = vistosMudae.find(bateu) || null;
 
     $('#quemDica').textContent = !foto
       ? 'Abra o Quem é?, com a foto inteira na tela, e capture ou ligue o Auto.'
       : conhecido
         ? `💡 Já está no álbum: ${conhecido.nome}${conhecido.obra ? ` (${conhecido.obra})` : ''}.`
         : melhor
-          ? melhor.nome ? `💡 Parece ${melhor.nome} (${melhor.obra}).` : '💡 Achei uma muito parecida: o nome está na imagem abaixo.'
+          ? melhor.nome ? `💡 Parece ${melhor.nome} (${melhor.obra})${melhor.extra ? `, na foto extra ${melhor.extra}` : ''}.` : '💡 Achei uma muito parecida: o nome está na imagem abaixo.'
           : vistosMudae.length
             ? 'Nenhuma bateu com a foto. Tente outra obra.'
             : 'Foto guardada. Quando as obras aparecerem no jogo, elas entram aqui sozinhas. Depois é só clicar em "Achar no Mudae".';
@@ -245,7 +249,7 @@ const Jogos = (() => {
       i.src = c.img;
       d.appendChild(i);
       if (c.nome) d.appendChild(elemento('div', 'soma', c.nome));
-      d.appendChild(elemento('div', 'dica', c.d <= LIMIAR_FOTO ? 'Muito parecida' : `Diferença ${Math.round(c.d)}`));
+      d.appendChild(elemento('div', 'dica', bateu(c) ? 'Muito parecida' : `Diferença ${Math.round(c.d)}`));
       box.appendChild(d);
     });
 
@@ -307,7 +311,8 @@ const Jogos = (() => {
       etiquetasLidas = chave;
       const campo = $('#quemObra');
       if (!nomes.length || (campo.value.trim() && campo.value !== obrasAutomaticas)) return;
-      obrasAutomaticas = nomes.map((n) => n.replace(/[,;]/g, ' ')).join(', ');
+      obrasAutomaticas = nomes.map((n) => n.replace(/[,;]/g, ' ').replace(/\s+/g, ' ').trim()
+        .replace(/(gera[^\s]*\s+)([IVXl|!1]+)$/i, (_, g, r) => (r === '1' ? g + r : g + r.replace(/[l|!1]/g, 'I')))).join(', ');
       campo.value = obrasAutomaticas;
       status('Obras lidas da tela. Confira e clique em "Achar no Mudae".');
     } catch (e) {
@@ -475,13 +480,14 @@ const Jogos = (() => {
     listarConhecidas();
     if (!r) return;
     vistosMudae = r.melhores.filter((m) => m.img);
-    if (vistosMudae.length && vistosMudae[0].d <= LIMIAR_FOTO) $('#quemNome').value = vistosMudae[0].nome;
+    const certo = vistosMudae.find(bateu);
+    if (certo) $('#quemNome').value = certo.nome;
     renderQuem();
     const avisos = [];
     if (r.erro) avisos.push(`A busca parou: ${r.erro}.`);
     if (r.cancelada) avisos.push('Busca interrompida.');
     if (r.semObra.length) avisos.push(`Não achei no Mudae: ${r.semObra.join(', ')}.`);
-    avisos.push(`${r.total} personagem(ns) comparado(s).`);
+    avisos.push(`${r.total} personagem(ns) comparado(s)${r.extras ? ` e ${r.extras} foto(s) extra(s)` : ''}.`);
     status(avisos.join(' '));
   };
   $('#quemForm').onsubmit = (e) => {

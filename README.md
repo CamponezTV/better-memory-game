@@ -33,7 +33,9 @@ Uso:
 
 Atualização: o painel avisa quando há versão nova no GitHub (requer repositório público). Para atualizar, baixe os arquivos novos por cima da pasta (ou `git pull`) e clique em **Recarregar** na extensão em `chrome://extensions`. Para publicar uma versão nova, aumente `version` no `extensao/manifest.json`.
 
-A leitura de texto usa o [Tesseract.js](https://github.com/naptha/tesseract.js) 7.0.0 (Apache-2.0), incluído em `extensao/lib` com o idioma inglês. Ele roda no seu computador e não envia nada.
+Quando o jogo cita uma geração de Pokémon, a busca usa as listas de geração do Mudae. Se nenhuma foto principal bater, o painel abre os 12 personagens mais parecidos de cada obra e compara as primeiras fotos extras de cada um, porque a foto do jogo nem sempre é a que aparece na lista.
+
+A leitura de texto usa o [Tesseract.js](https://github.com/naptha/tesseract.js) 7.0.0 (Apache-2.0), incluído em `extensao/lib` com os idiomas português e inglês. Ele roda no seu computador e não envia nada.
 
 ## Anotador por print (`anotador.html`)
 

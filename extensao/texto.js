@@ -5,7 +5,7 @@ const Texto = (() => {
   function iniciar() {
     if (!motor) {
       motor = (async () => {
-        const w = await Tesseract.createWorker('eng', 1, {
+        const w = await Tesseract.createWorker(['por', 'eng'], 1, {
           workerPath: 'lib/worker.min.js',
           corePath: 'lib/tesseract-core-simd-lstm.wasm.js',
           langPath: 'lib',
