@@ -8,7 +8,7 @@ const Jogos = (() => {
   const CORTE_PIXELADA = 0.75;
 
   const $ = (s) => document.querySelector(s);
-  const dados = Object.assign({ aba: 'memoria', baseArena: [], triosArena: [], rodadasArena: [], partidaArena: 1, batalhaArena: 1, criterioDuelo: 'soma', colecao: [], lidas: 0, album: [], obras: {}, obraDia: null, obrasExtras: [] }, carregar());
+  const dados = Object.assign({ aba: 'memoria', baseArena: [], triosArena: [], rodadasArena: [], partidaArena: 1, batalhaArena: 1, criterioDuelo: 'soma', colecao: [], lidas: 0, album: [], obras: {}, obraDia: null, obrasAnotadas: {} }, carregar());
 
   let imagem = null;
   let ultimaLeitura = 0;
@@ -20,6 +20,10 @@ const Jogos = (() => {
   let vistaNaBatalha = [];
   let foto = null;
   if (dados.versaoObras !== 2) Object.assign(dados, { obras: {}, versaoObras: 2 });
+  if (dados.obrasExtras) {
+    dados.obrasExtras.forEach((o) => { dados.obrasAnotadas[`${Obra.limpar(o.nome)}|${o.formato}`] = o; });
+    delete dados.obrasExtras;
+  }
   let vistosMudae = [];
   let lendoObras = false;
   let etiquetasLidas = '';
@@ -437,13 +441,13 @@ const Jogos = (() => {
 
   const HOJE = () => new Date().toLocaleDateString('sv');
   let lendoDicas = false;
-  let marcaDicas = '';
+  let ultimaTelaObra = '';
   let sugestoesObra = [];
 
   function obraDia() {
     if (!dados.obraDia || dados.obraDia.dia !== HOJE()) {
       dados.obraDia = { dia: HOJE(), erradas: [], certa: '', formato: '', tipo: '', desejo: '', tamanho: '', personagens: '', lidas: [] };
-      marcaDicas = '';
+      ultimaTelaObra = '';
     }
     return dados.obraDia;
   }
@@ -455,12 +459,12 @@ const Jogos = (() => {
     $('#obraTipo').hidden = Boolean(o.formato) && o.formato !== 'musica';
     const pessoas = o.personagens.split(',').map((t) => t.trim()).filter(Boolean);
     sugestoesObra = Obra.sugerir({
-      formato: o.formato, tipo: o.formato === 'musica' ? o.tipo : '', desejo: o.desejo, tamanho: Obra.lerTamanho(o.tamanho), personagens: pessoas, erradas: o.erradas, extras: dados.obrasExtras,
+      formato: o.formato, tipo: o.formato === 'musica' ? o.tipo : '', desejo: Obra.lerIntervalo(o.desejo), tamanho: Obra.lerIntervalo(o.tamanho), personagens: pessoas, erradas: o.erradas, anotadas: dados.obrasAnotadas, hoje: HOJE(),
     });
     const melhor = sugestoesObra[0];
     const certeza = melhor && melhor.achados.length;
     $('#obraDica').textContent = o.certa
-      ? `✅ A obra de hoje era ${o.certa}. Amanhã tem outra.`
+      ? `✅ A obra de hoje era ${o.certa}. Guardei as dicas dela.`
       : !o.formato && !pessoas.length
         ? 'Abra a Obra do dia e capture, ou ligue o Auto ou o Ao vivo. Também dá para escolher o formato abaixo.'
         : !melhor
@@ -482,61 +486,110 @@ const Jogos = (() => {
       const l = elemento('div', 'pessoa' + (i ? '' : ' melhor'));
       const t = elemento('div', 'texto');
       const n = s.membros.length;
-      t.append(elemento('b', '', s.nome), elemento('span', 'dica', [Obra.TIPOS[s.tipo] || Obra.FORMATOS[s.formato], n ? `${n} na minha lista` : '', s.achados.join(', ')].filter(Boolean).join(' · ')));
+      t.append(elemento('b', '', s.nome), elemento('span', 'dica', [Obra.TIPOS[s.tipo] || Obra.FORMATOS[s.formato], s.tamanho ? `${Obra.escreverIntervalo(s.tamanho)} no jogo` : n ? `${n} na minha lista` : '', s.desejo ? `desejo ${Obra.escreverIntervalo(s.desejo)}` : '', s.saiu ? 'já saiu' : '', s.achados.join(', ')].filter(Boolean).join(' · ')));
       const certo = elemento('button', '', '✅');
       certo.title = 'Era essa';
       certo.onclick = () => fecharObra(s.nome);
       const x = elemento('button', '', '❌');
       x.title = 'Errei com essa';
       x.onclick = () => errarObra(s.nome);
-      l.append(t, certo, x);
+      const lapis = elemento('button', '', '✏️');
+      lapis.title = 'Anotar o que você viu no jogo';
+      lapis.onclick = () => abrirAnotacao(s);
+      l.append(t, lapis, certo, x);
       lista.appendChild(l);
     });
   }
 
+  function anotarObra(nome, formato, novo) {
+    const chave = `${Obra.limpar(nome)}|${formato}`;
+    const antes = dados.obrasAnotadas[chave] || {};
+    const membros = [...(antes.membros || [])];
+    (novo.membros || []).forEach((m) => { if (!membros.some((x) => Obra.limpar(x) === Obra.limpar(m))) membros.push(m); });
+    const util = Object.fromEntries(Object.entries(novo).filter(([, v]) => v));
+    dados.obrasAnotadas = { ...dados.obrasAnotadas, [chave]: { ...antes, ...util, nome, formato, membros } };
+  }
+
+  function abrirAnotacao(s) {
+    $('#obraAnotar').open = true;
+    $('#obraNovaNome').value = s.nome;
+    $('#obraNovaTamanho').value = Obra.escreverIntervalo(s.tamanho);
+    $('#obraNovaDesejo').value = Obra.escreverIntervalo(s.desejo);
+    $('#obraNovaMembros').value = s.membros.join(', ');
+    $('#obraNovaTamanho').focus();
+  }
+
   function errarObra(nome) {
-    obraDia().erradas.push(nome);
+    const o = obraDia();
+    if (!o.erradas.some((e) => Obra.limpar(e) === Obra.limpar(nome))) o.erradas.push(nome);
     salvar();
     renderObra();
   }
 
+  function pessoasDaObra() {
+    return obraDia().personagens.split(',').map((t) => t.trim()).filter(Boolean);
+  }
+
   function fecharObra(nome) {
-    obraDia().certa = nome;
+    const o = obraDia();
+    o.certa = nome;
+    o.erradas = o.erradas.filter((e) => Obra.limpar(e) !== Obra.limpar(nome));
+    const formato = o.formato || (sugestoesObra.find((s) => s.nome === nome) || {}).formato || 'musica';
+    const chave = `${Obra.limpar(nome)}|${formato}`;
+    const exato = (dados.obrasAnotadas[chave] || {}).tamanho;
+    const dica = Obra.lerIntervalo(o.tamanho);
+    const conhecida = Obra.juntar(dados.obrasAnotadas).find((x) => x.formato === formato && Obra.limpar(x.nome) === Obra.limpar(nome));
+    anotarObra(nome, formato, {
+      tamanho: exato && exato.min === exato.max && dica && exato.min >= dica.min && exato.max <= dica.max ? exato : dica,
+      desejo: Obra.lerIntervalo(o.desejo),
+      membros: pessoasDaObra().filter((p) => !conhecida || !Obra.temPersonagem(conhecida, p)),
+      saiu: HOJE(),
+    });
     salvar();
     renderObra();
+  }
+
+  function saiuAntes(nome) {
+    return Object.values(dados.obrasAnotadas).some((a) => Obra.limpar(a.nome) === Obra.limpar(nome) && a.saiu && a.saiu < HOJE() && Date.now() - new Date(`${a.saiu}T00:00`) < 2 * 86400000);
   }
 
   async function processarObra(continuo) {
     if (lendoDicas) return;
-    const px = pixels(imagem);
-    const caixas = Obra.acharCaixas(px);
-    const marca = caixas.map((c) => {
-      let s = 0;
-      for (let y = Math.round(c.y); y < c.y + c.h; y += 2) for (let x = Math.round(c.x); x < c.x + c.w; x += 3) if (px.data[(y * px.width + x) * 4 + 1] > 110) s = (s * 31 + (x - Math.round(c.x)) * 7 + y - Math.round(c.y)) % 1000000007;
-      return s;
-    }).join();
-    if (continuo && (!marca || marca === marcaDicas)) return;
     lendoDicas = true;
+    const img = imagem;
     try {
-      const lidas = await Obra.lerDicas(imagem, caixas);
-      marcaDicas = marca;
-      if (!lidas.length) {
+      const { dicas, etiquetas } = await Obra.lerTela(img, pixels(img), Obra.juntar(dados.obrasAnotadas).map((o) => o.nome));
+      if (!dicas.length) {
         if (!continuo) status('Não achei as dicas. Deixe a caixa "Dica 1 de 6" inteira na tela.');
         return;
       }
+      const tela = JSON.stringify([dicas, etiquetas]);
+      if (continuo && tela === ultimaTelaObra) return;
+      ultimaTelaObra = tela;
+      const certa = etiquetas.find((e) => e.certa);
+      if (certa && saiuAntes(certa.nome)) {
+        status('Essa tela é da obra de ontem. Atualize a página do jogo.');
+        return;
+      }
       const o = obraDia();
-      const texto = (tipo) => lidas.filter((d) => d.tipo === tipo && d.texto).map((d) => d.texto);
-      o.lidas = lidas;
+      const texto = (tipo) => dicas.filter((d) => d.tipo === tipo).map((d) => d.texto);
       const [formato] = texto('formato').map(Obra.lerFormato).filter(Boolean);
-      const [tamanho] = texto('tamanho');
-      const [desejo] = texto('desejo').map(Obra.lerDesejo).filter(Boolean);
+      const [tamanho] = texto('tamanho').map(Obra.lerIntervalo).filter(Boolean);
+      const [desejo] = texto('desejo').map(Obra.lerIntervalo).filter(Boolean);
+      const pessoas = [...new Set(texto('personagem').map((t) => t.replace(/,/g, ' ')))];
       if (formato) o.formato = formato;
-      if (tamanho && Obra.lerTamanho(tamanho)) o.tamanho = tamanho;
-      if (desejo) o.desejo = desejo;
-      if (texto('personagem').length) o.personagens = texto('personagem').map((t) => t.replace(/,/g, ' ')).join(', ');
+      if (tamanho) o.tamanho = Obra.escreverIntervalo(tamanho);
+      if (desejo) o.desejo = Obra.escreverIntervalo(desejo);
+      if (pessoas.length && pessoas.length >= pessoasDaObra().length) o.personagens = pessoas.join(', ');
+      if (dicas.length >= o.lidas.length) o.lidas = dicas;
+      etiquetas.filter((e) => !e.certa).forEach((e) => {
+        if (!o.erradas.some((x) => Obra.limpar(x) === Obra.limpar(e.nome))) o.erradas.push(e.nome);
+        anotarObra(e.nome, o.formato || 'musica', {});
+      });
       salvar();
-      renderObra();
-      status(`${lidas.length} dica(s) lida(s).`);
+      if (certa) fecharObra(certa.nome);
+      else renderObra();
+      status(certa ? `Acerto guardado: ${certa.nome}.` : `${dicas.length} dica(s) lida(s).`);
     } catch (e) {
       status(`Não consegui ler as dicas: ${e && e.message ? e.message : e}`);
     } finally {
@@ -720,16 +773,20 @@ const Jogos = (() => {
   $('#btnObraErrei').onclick = () => { if (sugestoesObra[0]) errarObra(sugestoesObra[0].nome); };
   $('#btnObraAcertei').onclick = () => { if (sugestoesObra[0]) fecharObra(sugestoesObra[0].nome); };
   $('#btnObraZerar').onclick = () => { dados.obraDia = null; salvar(); renderObra(); };
+  Obra.juntar(dados.obrasAnotadas).forEach((o) => $('#obrasCatalogo').appendChild(new Option(o.nome, o.nome)));
   $('#obraNova').onsubmit = (e) => {
     e.preventDefault();
     const nome = $('#obraNovaNome').value.trim();
     if (!nome) return;
-    const membros = $('#obraNovaMembros').value.split(',').map((t) => t.trim()).filter(Boolean);
-    dados.obrasExtras = [...dados.obrasExtras.filter((o) => o.nome !== nome), { nome, formato: obraDia().formato || 'musica', membros }];
-    $('#obraNovaNome').value = $('#obraNovaMembros').value = '';
-    salvar();
+    const conhecida = Obra.juntar(dados.obrasAnotadas).find((o) => Obra.limpar(o.nome) === Obra.limpar(nome));
+    anotarObra(conhecida ? conhecida.nome : nome, conhecida ? conhecida.formato : obraDia().formato || 'musica', {
+      tamanho: Obra.lerIntervalo($('#obraNovaTamanho').value),
+      desejo: Obra.lerIntervalo($('#obraNovaDesejo').value),
+      membros: $('#obraNovaMembros').value.split(',').map((t) => t.trim()).filter(Boolean),
+    });
+    ['#obraNovaNome', '#obraNovaTamanho', '#obraNovaDesejo', '#obraNovaMembros'].forEach((c) => { $(c).value = ''; });
+    if (salvar()) status(`${nome} anotada.`);
     renderObra();
-    status(`${nome} adicionada à lista.`);
   };
   $('#quemForm').onsubmit = (e) => {
     e.preventDefault();

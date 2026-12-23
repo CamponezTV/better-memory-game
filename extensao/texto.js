@@ -93,12 +93,12 @@ const Texto = (() => {
     return (await lerRecorte(imagem, r)).replace(/\s+/g, ' ').trim();
   }
 
-  async function lerBloco(imagem, r, contraste) {
-    return (await lerRecorte(imagem, r, contraste)).split('\n');
+  async function lerBloco(imagem, r, contraste, escala) {
+    return (await lerRecorte(imagem, r, contraste, escala)).split('\n');
   }
 
-  async function lerRecorte(imagem, r, contraste = 1.35) {
-    const escala = r.h > 60 ? 2.5 : r.h > 40 ? 3 : 4, margem = 16;
+  async function lerRecorte(imagem, r, contraste = 1.35, escala = r.h > 60 ? 2.5 : r.h > 40 ? 3 : 4) {
+    const margem = 16;
     const c = document.createElement('canvas');
     c.width = Math.round(r.w * escala) + margem * 2;
     c.height = Math.round(r.h * escala) + margem * 2;

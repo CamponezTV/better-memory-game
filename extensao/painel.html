@@ -88,17 +88,20 @@
   <div class="campos filtros">
     <select id="obraFormato" title="Formato"></select>
     <select id="obraTipo" title="Tipo"></select>
-    <select id="obraDesejo" title="Quanto é desejada"><option value="">Desejada: não sei</option><option value="muito">Muito desejada</option><option value="pouco">Pouco desejada</option></select>
-    <input id="obraTamanho" placeholder="Tamanho (ex.: 5 ou 10-20)" autocomplete="off">
+    <input id="obraDesejo" placeholder="Desejo (ex.: 50-200)" autocomplete="off">
+    <input id="obraTamanho" placeholder="Tamanho (ex.: menos de 10)" autocomplete="off">
     <input id="obraPersonagem" placeholder="Personagem da dica (pode separar por vírgula)" autocomplete="off">
   </div>
   <div id="obraLista"></div>
-  <details>
-    <summary>Adicionar obra que falta</summary>
+  <details id="obraAnotar">
+    <summary>Anotar obra (o que você viu no jogo)</summary>
     <form id="obraNova" class="campos">
-      <input id="obraNovaNome" placeholder="Nome da obra" autocomplete="off">
+      <input id="obraNovaNome" list="obrasCatalogo" placeholder="Nome da obra" autocomplete="off">
+      <datalist id="obrasCatalogo"></datalist>
+      <input id="obraNovaTamanho" placeholder="Quantos personagens tem no jogo" autocomplete="off">
+      <input id="obraNovaDesejo" placeholder="Quantas pessoas desejam (opcional)" autocomplete="off">
       <input id="obraNovaMembros" placeholder="Personagens ou integrantes, por vírgula (opcional)" autocomplete="off">
-      <button>Adicionar no formato escolhido acima</button>
+      <button>Guardar</button>
     </form>
   </details>
 </section>

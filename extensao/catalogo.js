@@ -23,6 +23,7 @@ System of a Down|Serj Tankian,Daron Malakian,Shavo Odadjian,John Dolmayan
 *Chase Atlantic|Mitchel Cave,Clinton Cave,Christian Anthony
 *Coldplay|Chris Martin,Jonny Buckland,Guy Berryman,Will Champion
 *King Gizzard & the Lizard Wizard|Stu Mackenzie,Ambrose Kenny-Smith,Joey Walker,Cook Craig,Lucas Harwood,Michael Cavanagh
+*5 Seconds of Summer|Luke Hemmings,Michael Clifford,Calum Hood,Ashton Irwin
 *Hole|Courtney Love,Eric Erlandson,Melissa Auf der Maur,Patty Schemel,Kristen Pfaff
 *Wallows|Dylan Minnette,Braeden Lemasters,Cole Preston
 *Death Grips|MC Ride,Zach Hill,Andy Morin
@@ -108,6 +109,7 @@ IVE|Yujin,Gaeul,Rei,Wonyoung,Liz,Leeseo
 *WJSN|Seola,Bona,Exy,Soobin,Luda,Dawon,Eunseo,Yeoreum,Dayoung,Yeonjung,Xuan Yi,Cheng Xiao,Mei Qi
 *Kep1er|Yujin,Xiaoting,Mashiro,Chaehyun,Dayeon,Hikaru,Huening Bahiyyih,Youngeun,Yeseo
 *XG|Jurin,Chisa,Hinata,Harvey,Juria,Maya,Cocona
+*&TEAM|K,Fuma,Nicholas,EJ,Yuma,Jo,Harua,Taki,Maki
 Red Velvet|Irene,Seulgi,Wendy,Joy,Yeri
 ITZY|Yeji,Lia,Ryujin,Chaeryeong,Yuna
 (G)I-DLE|Miyeon,Minnie,Soyeon,Yuqi,Shuhua,Soojin
@@ -267,3 +269,7 @@ Post Malone`,
   desenho: { obra: 'Avatar: The Last Airbender\nAdventure Time\nSteven Universe\nGravity Falls\nThe Simpsons\nRick and Morty\nSpongeBob SquarePants\nScooby-Doo\nTeen Titans\nBen 10\nThe Powerpuff Girls\nTotal Drama\nWinx Club\nMy Little Pony\nThe Owl House\nMiraculous\nShrek\nFrozen\nToy Story\nTom and Jerry\nTurma da Mônica\nFamily Guy\nSouth Park\nFuturama' },
   quadrinho: { obra: 'Marvel\nBatman\nSpider-Man\nX-Men\nDC Comics\nThe Avengers\nSuperman\nWatchmen\nInvincible\nThe Sandman\nTeen Titans\nHellboy\nTurma da Mônica\nSpawn\nScott Pilgrim\nSolo Leveling\nTower of God\nOmniscient Reader' },
 };
+
+const OBRAS_ANOTADAS = [
+  { nome: 'One Direction', formato: 'musica', tamanho: { min: 0, max: 9 }, desejo: { min: 50, max: 200 }, saiu: '2026-12-23' },
+];
