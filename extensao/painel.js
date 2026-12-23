@@ -12,7 +12,7 @@
   const URL_MEMORIA = 'https://cartinha.net/memoria';
   const URL_MANIFESTO = 'https://raw.githubusercontent.com/SkymerLight/Jogo-da-memoria/main/extensao/manifest.json';
   const URL_REPO = 'https://github.com/SkymerLight/Jogo-da-memoria';
-  const CORES = ['#3cff8f', '#ffd23c', '#3cc8ff', '#ff5ca8', '#b77bff', '#ff8a3c', '#7dffea', '#ff4d4d', '#a8ff3c', '#ffffff'];
+  const CORES = ['#6fbf8f', '#d9b65c', '#6aa9d8', '#d6809f', '#a591d6', '#d98f5f', '#6fc2bd', '#d46a63', '#a9bf63', '#c9c9ce'];
 
   const $ = (s) => document.querySelector(s);
   const tela = $('#tela');
@@ -253,9 +253,9 @@
     if (alterou) salvar();
     if (alterou || mudouAbertas) render();
     if (!exigirConfirmacao || novas || revelacaoSalva) {
-      if (revelacaoSalva) status(`Tabuleiro completo registrado no histórico (${estado.historico.length} rodada(s)).`);
+      if (revelacaoSalva) status(`Tabuleiro completo registrado no histórico (${Ui.plural(estado.historico.length, 'rodada', 'rodadas')}).`);
       else status(viradas.length
-        ? `Viradas agora: ${viradas.map((i) => i + 1).join(', ')} · ${novas} nova(s) anotada(s).`
+        ? `Viradas agora: ${viradas.map((i) => i + 1).join(', ')} · ${Ui.plural(novas, 'nova anotada', 'novas anotadas')}.`
         : 'Nenhuma carta virada encontrada.');
     }
   }
@@ -317,21 +317,21 @@
     if (abertasAgora.length === 1) {
       const i = abertasAgora[0];
       const outro = (grupoDe[i] || []).find((j) => j !== i);
-      if (outro !== undefined) return { celulas: [outro], texto: `É par! Abra a ${outro + 1}.` };
+      if (outro !== undefined) return { celulas: [outro], texto: `É par: abra a ${outro + 1}` };
       const u = melhorDesconhecida((x) => prob(i, x), i);
       if (u === null) return null;
-      const extra = hist.length ? ` · foi par da ${i + 1} em ${cont[i][u]} de ${hist.length} rodada(s)` : '';
-      return { celulas: [u], texto: `O par da ${i + 1} ainda não apareceu. Tente a ${u + 1}${extra}.` };
+      const extra = hist.length ? ` · foi par da ${i + 1} em ${cont[i][u]} de ${Ui.plural(hist.length, 'rodada', 'rodadas')}` : '';
+      return { celulas: [u], texto: `O par da ${i + 1} ainda não apareceu. Tente a ${u + 1}${extra}` };
     }
     if (paresConhecidos.length) {
       const g = paresConhecidos[0];
-      return { celulas: g.slice(0, 2), texto: `Par conhecido: abra a ${g[0] + 1} e a ${g[1] + 1}.` };
+      return { celulas: g.slice(0, 2), texto: `Par conhecido: abra a ${g[0] + 1} e a ${g[1] + 1}` };
     }
     const u = melhorDesconhecida((x) => solteiras.reduce((s, k) => s + prob(k, x), 0));
     if (u === null) return null;
     const chance = solteiras.length ? solteiras.reduce((s, k) => s + prob(k, u), 0) : 0;
-    const extra = hist.length && solteiras.length ? ` · chance de casar com uma já vista ≈ ${pct(Math.min(1, chance))}` : '';
-    return { celulas: [u], texto: `Abra a ${u + 1}${extra}.` };
+    const extra = hist.length && solteiras.length ? ` · chance de casar com uma já vista: ${pct(Math.min(1, chance))}` : '';
+    return { celulas: [u], texto: `Abra a ${u + 1}${extra}` };
   }
 
   function analisarPadrao() {
@@ -376,9 +376,9 @@
     topo.forEach(([k, n]) => {
       const [dl, dc] = k.split(',').map(Number);
       const partes = [];
-      if (dl) partes.push(`${dl} linha(s) abaixo`);
-      if (dc) partes.push(`${Math.abs(dc)} coluna(s) à ${dc > 0 ? 'direita' : 'esquerda'}`);
-      linha(`• ${partes.join(' e ') || 'mesma posição'}: ${Math.round((n / totalPares) * 100)}%`);
+      if (dl) partes.push(`${Ui.plural(dl, 'linha', 'linhas')} abaixo`);
+      if (dc) partes.push(`${Ui.plural(Math.abs(dc), 'coluna', 'colunas')} à ${dc > 0 ? 'direita' : 'esquerda'}`);
+      linha(`${partes.join(' e ') || 'mesma posição'}: ${Math.round((n / totalPares) * 100)}%`);
     });
 
     const cont = contagemParceiros(hist, total);
@@ -417,15 +417,12 @@
         const img = document.createElement('img');
         img.src = c.img;
         cel.appendChild(img);
-        const x = document.createElement('button');
-        x.className = 'x';
-        x.textContent = '×';
-        x.title = 'Apagar anotação desta posição';
-        x.onclick = () => { delete estado.cartas[i]; cacheGrupos = null; estado.feitos = estado.feitos.filter((f) => f !== i); salvar(); render(); };
+        cel.classList.add('vista');
+        const x = Ui.botaoIcone('fechar', 'Apagar anotação desta posição', () => { delete estado.cartas[i]; cacheGrupos = null; estado.feitos = estado.feitos.filter((f) => f !== i); salvar(); render(); });
+        x.classList.add('x');
         cel.appendChild(x);
         if (corDe[i]) {
           cel.style.borderColor = corDe[i].cor;
-          cel.style.boxShadow = feitos.has(i) ? 'none' : `0 0 10px ${corDe[i].cor}`;
           const g = document.createElement('span');
           g.className = 'grupo';
           g.style.color = corDe[i].cor;
@@ -433,8 +430,6 @@
           cel.appendChild(g);
         }
         if (feitos.has(i)) cel.classList.add('feito');
-      } else {
-        cel.append('?');
       }
       if (sugeridas.has(i)) cel.classList.add('sugerida');
       if (abertas.has(i)) cel.classList.add('aberta');
@@ -447,7 +442,18 @@
 
     const sug = $('#sugestao');
     sug.hidden = !sugestao;
-    sug.textContent = sugestao ? `💡 ${sugestao.texto}` : '';
+    sug.replaceChildren();
+    if (sugestao) {
+      if (sugestao.celulas.length) {
+        const indices = document.createElement('span');
+        indices.className = 'indices';
+        indices.append(...sugestao.celulas.map((i) => Ui.indice(i + 1)));
+        sug.appendChild(indices);
+      }
+      const texto = document.createElement('span');
+      texto.textContent = sugestao.texto;
+      sug.appendChild(texto);
+    }
 
     const box = $('#pares');
     box.innerHTML = '';
@@ -455,14 +461,16 @@
     const abertos = pares.filter((g) => !g.every((i) => feitos.has(i)));
     const info = document.createElement('div');
     info.className = 'dica';
-    info.textContent = `${vistas}/${total} posições vistas · ${abertos.length} par(es) para pegar · rodada ${estado.rodada}`;
+    info.textContent = `${vistas} de ${total} posições vistas · ${Ui.plural(abertos.length, 'par', 'pares')} para pegar · rodada de ${estado.rodada.replace(/^\d+-(\d+)-(\d+) /, '$2/$1, ')}`;
     box.appendChild(info);
     pares.forEach((g, n) => {
       const feito = g.every((i) => feitos.has(i));
       const linha = document.createElement('div');
       linha.className = 'par' + (feito ? ' feito' : '');
+      const cor = document.createElement('span');
+      cor.className = 'cor';
+      cor.style.background = CORES[n % CORES.length];
       const t = document.createElement('b');
-      t.style.color = CORES[n % CORES.length];
       t.textContent = `P${n + 1}: ${g.map((i) => i + 1).join(' + ')}`;
       const b = document.createElement('button');
       b.textContent = feito ? 'Desfazer' : 'Já peguei';
@@ -471,7 +479,7 @@
         salvar();
         render();
       };
-      linha.append(t, b);
+      linha.append(cor, t, b);
       box.appendChild(linha);
     });
 
@@ -489,13 +497,13 @@
     if (selecaoTemp || !modoAuto()) {
       const a = selecaoTemp || estado.area;
       if (!a) return;
-      ctx.strokeStyle = '#ff7a1a';
+      ctx.strokeStyle = '#ffffff';
       ctx.strokeRect(a.x, a.y, a.w, a.h);
       if (selecaoTemp) return;
     }
     if (!temTabuleiro()) return;
     const { total } = dims();
-    ctx.strokeStyle = 'rgba(60,255,143,.8)';
+    ctx.strokeStyle = 'rgba(255,255,255,.8)';
     ctx.font = `${Math.round(esp * 7)}px system-ui`;
     ctx.fillStyle = '#fff';
     for (let i = 0; i < total; i++) {
@@ -560,8 +568,7 @@
     clearInterval(timerAuto);
     pendentes = {};
     if (auto) timerAuto = setInterval(() => capturar(true), INTERVALO_AUTO);
-    $('#btnAuto').textContent = auto ? 'Auto: on' : 'Auto: off';
-    $('#btnAuto').classList.toggle('ativo', auto);
+    Ui.ligar($('#btnAuto'), auto);
   }
 
   async function obterVideoDaAba() {
@@ -627,8 +634,7 @@
     if (streamVivo) streamVivo.getTracks().forEach((t) => t.stop());
     streamVivo = null;
     $('#video').srcObject = null;
-    $('#btnVivo').textContent = '🎥 Ao vivo: off';
-    $('#btnVivo').classList.remove('ativo');
+    Ui.ligar($('#btnVivo'), false);
   }
 
   async function iniciarAoVivo() {
@@ -646,8 +652,7 @@
     await video.play().catch(() => {});
     streamVivo.getVideoTracks()[0].addEventListener('ended', pararAoVivo);
     timerVivo = setInterval(quadroAoVivo, INTERVALO_VIVO);
-    $('#btnVivo').textContent = '🎥 Ao vivo: on';
-    $('#btnVivo').classList.add('ativo');
+    Ui.ligar($('#btnVivo'), true);
     status('Acompanhando a aba escolhida. No jogo da memória, deixe todas as cartas visíveis.');
   }
 
@@ -716,8 +721,7 @@
   };
 
   function atualizarModo() {
-    $('#btnDetectar').classList.toggle('ativo', modoAuto());
-    $('#btnDetectar').textContent = modoAuto() ? 'Detecção automática: on' : 'Detecção automática: off';
+    Ui.ligar($('#btnDetectar'), modoAuto());
     $('#selGrade').disabled = modoAuto();
   }
 

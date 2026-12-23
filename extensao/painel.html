@@ -9,10 +9,10 @@
 <body>
 <header>
   <div class="linha">
-    <h1>🎴 Ajudante da Cartinha</h1>
+    <h1>Ajudante da Cartinha</h1>
     <span id="versao" class="dica"></span>
   </div>
-  <nav class="abas">
+  <nav class="abas" aria-label="Jogos">
     <button data-aba="memoria">Memória</button>
     <button data-aba="arena">Arena</button>
     <button data-aba="duelo">Duelo</button>
@@ -21,10 +21,10 @@
     <button data-aba="mais">Mais/Menos</button>
   </nav>
   <div class="linha botoes">
-    <button id="btnVivo" class="principal" title="Acompanha a aba do jogo como vídeo, vários quadros por segundo">🎥 Ao vivo: off</button>
-    <button id="btnCapturar" title="Atalho: Alt+Shift+K (dá para trocar em chrome://extensions/shortcuts)">📸 Capturar</button>
-    <button id="btnAuto" title="Captura sozinho enquanto o jogo estiver aberto">Auto: off</button>
-    <button id="btnLimpar">Nova rodada</button>
+    <button id="btnVivo" class="chave" aria-pressed="false" title="Acompanha a aba do jogo como vídeo, vários quadros por segundo">Ao vivo</button>
+    <button id="btnCapturar" class="principal" data-icone="camera" title="Atalho: Alt+Shift+K (dá para trocar em chrome://extensions/shortcuts)">Capturar</button>
+    <button id="btnAuto" class="chave" aria-pressed="false" title="Captura sozinho enquanto o jogo estiver aberto">Auto</button>
+    <button id="btnLimpar" class="discreto">Nova rodada</button>
   </div>
   <div id="aviso" hidden></div>
 </header>
@@ -37,7 +37,7 @@
 </section>
 
 <details id="padroes">
-  <summary>Padrões (histórico de rodadas)</summary>
+  <summary>Padrões das rodadas</summary>
   <div id="padroesConteudo"></div>
   <div class="linha botoes"><button id="btnLimparHistorico">Apagar histórico</button></div>
 </details>
@@ -45,7 +45,7 @@
 <details id="config">
   <summary>Configurar tabuleiro</summary>
   <div class="linha botoes">
-    <button id="btnDetectar">Detecção automática: on</button>
+    <button id="btnDetectar" class="chave">Detecção automática</button>
     <button id="btnMarcar">Marcar manualmente</button>
     <label class="dica">Grade
       <select id="selGrade">
@@ -56,7 +56,7 @@
       </select>
     </label>
   </div>
-  <div id="area"><canvas id="tela"></canvas><div id="vazio">Clique em Capturar com o jogo aberto.</div></div>
+  <div id="area"><canvas id="tela"></canvas><div id="vazio">Clique em Capturar com o jogo aberto</div></div>
 </details>
 </div>
 
@@ -82,9 +82,9 @@
   <div id="obraDica" class="caixa"></div>
   <div id="obraLidas" class="dica"></div>
   <div class="linha botoes">
-    <button id="btnObraErrei" class="principal">❌ Errei, próxima</button>
-    <button id="btnObraAcertei">✅ Era essa</button>
-    <button id="btnObraZerar">Recomeçar</button>
+    <button id="btnObraErrei" data-icone="fechar">Errei, próxima</button>
+    <button id="btnObraAcertei" data-icone="certo">Era essa</button>
+    <button id="btnObraZerar" class="discreto">Recomeçar</button>
   </div>
   <div class="campos filtros">
     <select id="obraFormato" title="Formato"></select>
@@ -95,7 +95,7 @@
   </div>
   <div id="obraLista"></div>
   <details id="obraAnotar">
-    <summary>Anotar obra (o que você viu no jogo)</summary>
+    <summary>Anotar obra que você viu no jogo</summary>
     <form id="obraNova" class="campos">
       <input id="obraNovaNome" list="obrasCatalogo" placeholder="Nome da obra" autocomplete="off">
       <datalist id="obrasCatalogo"></datalist>
@@ -122,10 +122,10 @@
     <p class="dica">Ligue o Auto (lê melhor que o Ao vivo), abra a coleção no Cartinha com zoom de 125% a 150% e role devagar. Espere aparecer "Pode rolar" em cada tela.</p>
     <div class="campos">
       <input id="vistasBusca" placeholder="Procurar carta" autocomplete="off">
-      <button id="vistasAdicionar" type="button">➕ Adicionar carta</button>
+      <button id="vistasAdicionar" type="button" data-icone="mais">Adicionar carta</button>
     </div>
     <div id="vistasNova"></div>
-    <label id="vistasAviso" class="dica" hidden><input id="vistasSo" type="checkbox"> Mostrar só as que faltam conferir (<span id="vistasConferir">0</span>). Elas podem ter número acima de 1.000 lido errado. Passe por elas de novo na coleção ou edite. Até lá, ficam fora dos palpites.</label>
+    <label id="vistasAviso" class="dica" hidden><input id="vistasSo" type="checkbox"><span>Mostrar só as que faltam conferir (<span id="vistasConferir">0</span>). Elas podem ter número acima de 1.000 lido errado. Passe por elas de novo na coleção ou edite. Até lá, ficam fora dos palpites.</span></label>
     <div id="vistasLista"></div>
   </details>
   <details>
@@ -145,7 +145,7 @@
       <form id="quemBusca" class="campos">
         <input id="quemObra" list="obrasConhecidas" placeholder="Obras (preenche sozinho)" autocomplete="off">
         <datalist id="obrasConhecidas"></datalist>
-        <button id="btnBuscar" class="principal">🔎 Achar no Mudae</button>
+        <button id="btnBuscar" data-icone="buscar">Achar no Mudae</button>
       </form>
       <form id="quemForm" class="campos">
         <input id="quemNome" placeholder="Nome, depois de acertar" autocomplete="off">
@@ -168,6 +168,7 @@
 
 <div id="status" class="dica"></div>
 <video id="video" muted playsinline hidden></video>
+<script src="ui.js"></script>
 <script src="detector.js"></script>
 <script src="visao.js"></script>
 <script src="digitos.js"></script>
