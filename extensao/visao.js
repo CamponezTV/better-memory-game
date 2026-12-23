@@ -1,11 +1,12 @@
 const Visao = (() => {
   const LARG = 24, ALT = 36, DESLOC = 5;
+  const quadro = document.createElement('canvas');
+  quadro.width = LARG;
+  quadro.height = ALT;
+  const cx = quadro.getContext('2d', { willReadFrequently: true });
 
   function assinatura(imagem, r) {
-    const c = document.createElement('canvas');
-    c.width = LARG;
-    c.height = ALT;
-    const cx = c.getContext('2d', { willReadFrequently: true });
+    cx.clearRect(0, 0, LARG, ALT);
     cx.drawImage(imagem, r.x, r.y, r.w, r.h, 0, 0, LARG, ALT);
     const d = cx.getImageData(0, 0, LARG, ALT).data;
     const cor = [];
@@ -53,9 +54,9 @@ const Visao = (() => {
     return m;
   }
 
-  function recorte(imagem, r) {
+  function recorte(imagem, r, largura = 140) {
     const c = document.createElement('canvas');
-    const escala = Math.min(1, 140 / r.w);
+    const escala = Math.min(1, largura / r.w);
     c.width = Math.round(r.w * escala);
     c.height = Math.round(r.h * escala);
     c.getContext('2d').drawImage(imagem, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
@@ -67,5 +68,31 @@ const Visao = (() => {
     return { x: c.x + mx, y: c.y + my, w: c.w - 2 * mx, h: c.h - 2 * my };
   }
 
-  return { assinatura, distancia, semelhanca, mediana, recorte, celulaInterna };
+  function ancora(imagem, celulas, colunas) {
+    const linhas = celulas.length / colunas;
+    const c0 = celulas[0];
+    const vao = Math.max(4, celulas[colunas].y - c0.y - c0.h);
+    const alt = Math.max(2, vao * 0.4);
+    const medidas = [];
+    for (let l = 0; l <= linhas; l++) {
+      for (let c = 0; c < colunas; c++) {
+        const cel = celulas[Math.min(l, linhas - 1) * colunas + c];
+        const meio = l < linhas ? cel.y - vao / 2 : cel.y + cel.h + vao / 2;
+        cx.clearRect(0, 0, LARG, ALT);
+        cx.drawImage(imagem, cel.x, meio - alt / 2, cel.w, alt, 0, 0, 12, 2);
+        const d = cx.getImageData(0, 0, 12, 2).data;
+        let s = 0;
+        for (let i = 0; i < d.length; i += 4) s += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+        medidas.push(s / 24);
+      }
+    }
+    return medidas;
+  }
+
+  function moveu(antes, agora) {
+    if (!antes || antes.length !== agora.length) return true;
+    return antes.filter((v, i) => Math.abs(v - agora[i]) > 12).length > antes.length * 0.4;
+  }
+
+  return { ancora, moveu, assinatura, distancia, semelhanca, mediana, recorte, celulaInterna };
 })();

@@ -7,6 +7,9 @@
   const INTERVALO_AUTO = 550;
   const HORARIOS = [0, 8, 14, 20];
   const MAX_HISTORICO = 300;
+  const INTERVALO_VIVO = 110;
+  const INTERVALO_DETECCAO = 15000;
+  const URL_MEMORIA = 'https://cartinha.net/memoria';
   const URL_MANIFESTO = 'https://raw.githubusercontent.com/SkymerLight/Jogo-da-memoria/main/extensao/manifest.json';
   const URL_REPO = 'https://github.com/SkymerLight/Jogo-da-memoria';
   const CORES = ['#3cff8f', '#ffd23c', '#3cc8ff', '#ff5ca8', '#b77bff', '#ff8a3c', '#7dffea', '#ff4d4d', '#a8ff3c', '#ffffff'];
@@ -26,6 +29,15 @@
   let pendentes = {};
   let abertasAgora = [];
   let falhas = 0;
+  let motivoFalha = '';
+  let streamVivo = null;
+  let timerVivo = null;
+  let processandoVivo = false;
+  let ultimaDeteccao = 0;
+  let ultimaConsultaAba = 0;
+  let foraDaMemoria = false;
+  let cacheGrupos = null;
+  let ancora = null;
 
   function estadoNovo() {
     return {
@@ -65,6 +77,7 @@
 
   function limparRodada() {
     estado.cartas = {};
+    cacheGrupos = null;
     estado.feitos = [];
     estado.verso = null;
     estado.revelada = false;
@@ -102,12 +115,27 @@
     return modoAuto() ? Boolean(estado.celulas) : Boolean(estado.area);
   }
 
+  function precisaDetectar() {
+    if (!estado.celulas || !estado.tamanho || estado.tamanho.w !== imagem.width || estado.tamanho.h !== imagem.height) return true;
+    return Visao.moveu(ancora, Visao.ancora(imagem, estado.celulas, dims().colunas));
+  }
+
   function aplicarDeteccao() {
     const det = detectarTabuleiro(imagem);
+    motivoFalha = '';
     if (!det) {
-      return Boolean(estado.celulas && estado.tamanho && estado.tamanho.w === imagem.width && estado.tamanho.h === imagem.height);
+      if (!precisaDetectar()) return true;
+      pendentes = {};
+      return false;
     }
     const grade = `${det.colunas}x${det.linhas}`;
+    const { total } = dims();
+    if (Object.keys(estado.cartas).length && det.colunas * det.linhas < total) {
+      motivoFalha = `Só ${det.colunas * det.linhas} das ${total} cartas aparecem inteiras. Role a página ou diminua o zoom (Ctrl -). Nada foi apagado.`;
+      pendentes = {};
+      status(motivoFalha);
+      return false;
+    }
     if (grade !== estado.grade) {
       estado.grade = grade;
       limparRodada();
@@ -115,6 +143,7 @@
     }
     estado.celulas = det.celulas;
     estado.tamanho = { w: imagem.width, h: imagem.height };
+    ancora = Visao.ancora(imagem, estado.celulas, det.colunas);
     $('#selGrade').value = estado.grade;
     return true;
   }
@@ -195,6 +224,7 @@
       proximosPendentes[i] = a.cinza;
       if (atual && !confirmada) return;
       estado.cartas[i] = { cinza: a.cinza, img: Visao.recorte(imagem, retanguloCelula(i)), firme: confirmada };
+      cacheGrupos = null;
       alterou = true;
       if (!atual) novas++;
     });
@@ -231,6 +261,7 @@
   }
 
   function grupos() {
+    if (cacheGrupos) return cacheGrupos;
     const idx = Object.keys(estado.cartas).map(Number).sort((a, b) => a - b);
     const lista = [];
     const usado = new Set();
@@ -244,6 +275,7 @@
       });
       lista.push(g);
     });
+    cacheGrupos = lista;
     return lista;
   }
 
@@ -389,7 +421,7 @@
         x.className = 'x';
         x.textContent = '×';
         x.title = 'Apagar anotação desta posição';
-        x.onclick = () => { delete estado.cartas[i]; estado.feitos = estado.feitos.filter((f) => f !== i); salvar(); render(); };
+        x.onclick = () => { delete estado.cartas[i]; cacheGrupos = null; estado.feitos = estado.feitos.filter((f) => f !== i); salvar(); render(); };
         cel.appendChild(x);
         if (corDe[i]) {
           cel.style.borderColor = corDe[i].cor;
@@ -483,15 +515,22 @@
     capturando = true;
     try {
       const aba = await abaAtiva(windowId);
-      if (automatico && !(aba && aba.url && aba.url.startsWith('https://cartinha.net/memoria'))) return;
+      const naMemoria = Jogos.atual() === 'memoria';
+      if (automatico && !(aba && aba.url && aba.url.startsWith(naMemoria ? URL_MEMORIA : 'https://cartinha.net/'))) return;
       const url = await chrome.tabs.captureVisibleTab(aba ? aba.windowId : undefined, { format: 'png' });
       const blob = await (await fetch(url)).blob();
-      imagem = await createImageBitmap(blob);
+      const nova = await createImageBitmap(blob);
+      if (!naMemoria) {
+        Jogos.processar(nova, automatico);
+        falhas = 0;
+        return;
+      }
+      imagem = nova;
       if (modoAuto() && !marcando && !aplicarDeteccao()) {
         if (!automatico) {
           $('#config').open = true;
           desenhar();
-          status('Não achei o tabuleiro nessa captura. Deixe as cartas inteiras visíveis ou use "Marcar manualmente".');
+          status(motivoFalha || 'Não achei o tabuleiro nessa captura. Deixe as cartas inteiras visíveis ou use "Marcar manualmente".');
         }
         return;
       }
@@ -521,6 +560,93 @@
     if (auto) timerAuto = setInterval(() => capturar(true), INTERVALO_AUTO);
     $('#btnAuto').textContent = auto ? 'Auto: on' : 'Auto: off';
     $('#btnAuto').classList.toggle('ativo', auto);
+  }
+
+  async function obterVideoDaAba() {
+    try {
+      return await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false });
+    } catch (e) {
+      if (e && e.name === 'NotAllowedError' && /user/i.test(e.message || '')) throw e;
+      if (!chrome.desktopCapture) throw e;
+    }
+    const id = await new Promise((ok) => chrome.desktopCapture.chooseDesktopMedia(['tab', 'window', 'screen'], ok));
+    if (!id) throw new Error('nenhuma aba escolhida');
+    return navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxFrameRate: 15 } },
+    });
+  }
+
+  async function noJogoDaMemoria() {
+    const agora = Date.now();
+    if (agora - ultimaConsultaAba > 1000) {
+      ultimaConsultaAba = agora;
+      const aba = await abaAtiva();
+      const url = (aba && aba.url) || '';
+      foraDaMemoria = url.startsWith('https://cartinha.net/') && !url.startsWith(URL_MEMORIA);
+    }
+    return !foraDaMemoria;
+  }
+
+  async function quadroAoVivo() {
+    const video = $('#video');
+    if (!streamVivo || processandoVivo || capturando || video.readyState < 2 || !video.videoWidth) return;
+    processandoVivo = true;
+    try {
+      const quadro = await createImageBitmap(video);
+      if (Jogos.atual() !== 'memoria') {
+        Jogos.processar(quadro, true);
+        return;
+      }
+      if (!(await noJogoDaMemoria())) {
+        status('Você está em outro jogo: escolha a aba dele no topo do painel.');
+        return;
+      }
+      imagem = quadro;
+      if (modoAuto() && !marcando) {
+        const agora = Date.now();
+        if (precisaDetectar() || agora - ultimaDeteccao > INTERVALO_DETECCAO) {
+          ultimaDeteccao = agora;
+          if (!aplicarDeteccao()) return;
+        }
+      }
+      if (marcando || !temTabuleiro()) return;
+      processar(true);
+      if ($('#config').open) desenhar();
+    } catch (e) {
+      status(`Erro no modo ao vivo: ${e && e.message ? e.message : e}`);
+    } finally {
+      processandoVivo = false;
+    }
+  }
+
+  function pararAoVivo() {
+    clearInterval(timerVivo);
+    if (streamVivo) streamVivo.getTracks().forEach((t) => t.stop());
+    streamVivo = null;
+    $('#video').srcObject = null;
+    $('#btnVivo').textContent = '🎥 Ao vivo: off';
+    $('#btnVivo').classList.remove('ativo');
+  }
+
+  async function iniciarAoVivo() {
+    try {
+      streamVivo = await obterVideoDaAba();
+    } catch (e) {
+      status(`Não consegui acompanhar a aba: ${e && e.message ? e.message : e}`);
+      return;
+    }
+    if (auto) alternarAuto(false);
+    pendentes = {};
+    ultimaDeteccao = 0;
+    const video = $('#video');
+    video.srcObject = streamVivo;
+    await video.play().catch(() => {});
+    streamVivo.getVideoTracks()[0].addEventListener('ended', pararAoVivo);
+    timerVivo = setInterval(quadroAoVivo, INTERVALO_VIVO);
+    $('#btnVivo').textContent = '🎥 Ao vivo: on';
+    $('#btnVivo').classList.add('ativo');
+    status('Acompanhando a aba escolhida. No jogo da memória, deixe todas as cartas visíveis.');
   }
 
   function iniciarMarcacao(msg) {
@@ -570,7 +696,15 @@
   });
 
   $('#btnCapturar').onclick = () => capturar(false);
-  $('#btnAuto').onclick = () => alternarAuto(!auto);
+  $('#btnAuto').onclick = () => {
+    if (streamVivo) pararAoVivo();
+    alternarAuto(!auto);
+  };
+  $('#btnVivo').onclick = () => (streamVivo ? pararAoVivo() : iniciarAoVivo());
+  $('#btnMarcarFoto').onclick = async () => {
+    await capturar(false);
+    if (Jogos.temImagem()) Jogos.iniciarMarcacaoFoto();
+  };
 
   $('#btnMarcar').onclick = async () => {
     if (!imagem) await capturar(false);
@@ -659,5 +793,6 @@
   atualizarModo();
   conferirRodada();
   render();
+  Jogos.iniciar((aba) => { $('#btnLimpar').hidden = aba !== 'memoria'; });
   verificarAtualizacao();
 })();

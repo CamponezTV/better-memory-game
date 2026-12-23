@@ -1,4 +1,4 @@
-# Ajudante do Jogo da Memória (cartinha.net)
+# Ajudante da Cartinha (cartinha.net)
 
 ## Extensão com painel lateral (`extensao/`)
 
@@ -10,11 +10,20 @@ Instalação:
 3. Escolha a pasta `extensao`.
 4. Fixe o ícone da extensão na barra e clique nele com o jogo aberto: o painel lateral abre.
 
+Abas do painel (escolha a do jogo que está aberto):
+- **Memória**: anota as cartas viradas e sugere qual abrir.
+- **Arena**: lê Força, Fama e Desejo das 3 cartas e destaca a de maior soma (ou do atributo que você priorizar).
+- **Duelo**: só para montar o time. Vá passando as páginas da coleção e o painel guarda as melhores 5 e as próximas da lista.
+- **Quem é?** (rascunho): você marca a foto, salva nome e obra no álbum, e o painel compara a foto pixelada com o que já foi salvo. Se rolar a página, marque a foto de novo.
+
+O painel não clica nem responde pelo jogador.
+
 Uso:
+- **Ao vivo**: acompanha a aba como vídeo, para não perder cartas que fecham rápido. Ao ligar, escolha a aba do jogo na janela de compartilhamento.
 - **Capturar** (ou `Alt+Shift+K`, que dá para trocar em `chrome://extensions/shortcuts`): tira uma captura da aba e anota as cartas viradas.
-- **Auto**: captura sozinho duas vezes por segundo enquanto a aba ativa for `cartinha.net/memoria`. A carta é anotada na primeira captura em que aparece; capturas seguintes só trocam a imagem por uma mais nítida.
+- **Auto**: captura sozinho duas vezes por segundo enquanto o jogo estiver na aba ativa. A carta é anotada na primeira captura em que aparece; capturas seguintes só trocam a imagem por uma mais nítida.
 - A permissão "ler e alterar dados em todos os sites" é exigida pelo Chrome para capturar a aba visível. A extensão não tem nenhum script de conteúdo: só tira a captura.
-- O tabuleiro é encontrado sozinho em cada captura (detecção automática), inclusive a grade (5 × 4 etc.). Funciona mesmo se você rolar a página, mudar o tamanho da janela ou o zoom.
+- O tabuleiro é encontrado sozinho em cada captura (detecção automática), inclusive a grade (5 × 4 etc.). Se você rolar a página, ele é procurado de novo; se aparecer cortado, o painel avisa e não apaga nada.
 - O verso das cartas é aprendido sozinho em cada captura (funciona mesmo quando o jogo troca o tema das cartas).
 - Quando as duas cartas de um par ficam abertas ao mesmo tempo, o par é marcado como pego automaticamente.
 - A caixa verde de sugestão indica qual carta abrir: primeiro pares já conhecidos, depois a posição que mais vezes foi par no histórico.

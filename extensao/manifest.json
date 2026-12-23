@@ -1,21 +1,21 @@
 {
   "manifest_version": 3,
-  "name": "Anotador da Memória",
-  "version": "1.2.0",
-  "description": "Painel lateral que guarda as cartas do jogo da memória a partir de capturas da tela.",
-  "permissions": ["sidePanel", "activeTab"],
+  "name": "Ajudante da Cartinha",
+  "version": "1.3.0",
+  "description": "Painel lateral que ajuda nos minijogos da Cartinha a partir de capturas da tela.",
+  "permissions": ["sidePanel", "activeTab", "desktopCapture"],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js" },
   "side_panel": { "default_path": "painel.html" },
   "action": {
-    "default_title": "Anotador da Memória",
+    "default_title": "Ajudante da Cartinha",
     "default_icon": { "16": "icones/16.png", "32": "icones/32.png", "48": "icones/48.png", "128": "icones/128.png" }
   },
   "icons": { "16": "icones/16.png", "32": "icones/32.png", "48": "icones/48.png", "128": "icones/128.png" },
   "commands": {
     "capturar": {
       "suggested_key": { "default": "Alt+Shift+K" },
-      "description": "Capturar o tabuleiro"
+      "description": "Capturar a tela do jogo"
     }
   }
 }

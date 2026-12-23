@@ -3,24 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anotador da Memória</title>
+<title>Ajudante da Cartinha</title>
 <link rel="stylesheet" href="painel.css">
 </head>
 <body>
 <header>
   <div class="linha">
-    <h1>🎃 Memória</h1>
+    <h1>🎴 Ajudante da Cartinha</h1>
     <span id="versao" class="dica"></span>
   </div>
+  <nav class="abas">
+    <button data-aba="memoria">Memória</button>
+    <button data-aba="arena">Arena</button>
+    <button data-aba="duelo">Duelo</button>
+    <button data-aba="quem">Quem é?</button>
+  </nav>
   <div class="linha botoes">
-    <button id="btnCapturar" class="principal" title="Atalho: Alt+Shift+K (dá para trocar em chrome://extensions/shortcuts)">📸 Capturar</button>
+    <button id="btnVivo" class="principal" title="Acompanha a aba do jogo como vídeo, vários quadros por segundo">🎥 Ao vivo: off</button>
+    <button id="btnCapturar" title="Atalho: Alt+Shift+K (dá para trocar em chrome://extensions/shortcuts)">📸 Capturar</button>
     <button id="btnAuto" title="Captura sozinho enquanto o jogo estiver aberto">Auto: off</button>
     <button id="btnLimpar">Nova rodada</button>
   </div>
   <div id="aviso" hidden></div>
-  <div id="sugestao" hidden></div>
 </header>
 
+<div data-painel="memoria">
+<div id="sugestao" hidden></div>
 <section>
   <div id="tabuleiro"></div>
   <div id="pares"></div>
@@ -48,10 +56,51 @@
   </div>
   <div id="area"><canvas id="tela"></canvas><div id="vazio">Clique em Capturar com o jogo aberto.</div></div>
 </details>
+</div>
+
+<section data-painel="arena" hidden>
+  <div id="arenaDica" class="caixa"></div>
+  <label class="dica">Priorizar <select id="criterioArena"><option value="soma">Soma</option><option value="forca">Força</option><option value="fama">Fama</option><option value="desejo">Desejo</option></select></label>
+  <div id="arenaCartas" class="cartas tres"></div>
+</section>
+
+<section data-painel="duelo" hidden>
+  <div id="dueloDica" class="caixa"></div>
+  <div class="linha">
+    <label class="dica">Priorizar <select id="criterioDuelo"><option value="soma">Soma</option><option value="forca">Força</option><option value="fama">Fama</option><option value="desejo">Desejo</option></select></label>
+    <button id="btnLimparDuelo">Apagar cartas lidas</button>
+  </div>
+  <div id="dueloCartas" class="cartas cinco"></div>
+  <div id="dueloReservasTitulo" class="dica" hidden>Próximas da lista</div>
+  <div id="dueloReservas" class="cartas cinco"></div>
+</section>
+
+<section data-painel="quem" hidden>
+  <div id="quemDica" class="caixa"></div>
+  <div class="linha">
+    <button id="btnMarcarFoto">Marcar foto</button>
+    <span id="quemTotal" class="dica"></span>
+  </div>
+  <form id="quemForm">
+    <img id="quemFoto" alt="Foto capturada" hidden>
+    <div class="campos">
+      <input id="quemNome" placeholder="Nome do personagem" autocomplete="off">
+      <input id="quemObra" placeholder="Obra" autocomplete="off">
+      <button>Salvar no álbum</button>
+    </div>
+  </form>
+  <input id="quemFiltro" placeholder="Filtrar por obra (separe por vírgula)" autocomplete="off">
+  <div id="quemLista"></div>
+  <canvas id="telaFoto"></canvas>
+</section>
 
 <div id="status" class="dica"></div>
+<video id="video" muted playsinline hidden></video>
 <script src="detector.js"></script>
 <script src="visao.js"></script>
+<script src="digitos.js"></script>
+<script src="leitor.js"></script>
+<script src="jogos.js"></script>
 <script src="painel.js"></script>
 </body>
 </html>
