@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ajudante da Cartinha</title>
+<link rel="stylesheet" href="lib/oat.min.css">
 <link rel="stylesheet" href="painel.css">
 </head>
 <body>
@@ -97,7 +98,7 @@
   <details id="obraAnotar">
     <summary>Anotar obra que você viu no jogo</summary>
     <form id="obraNova" class="campos">
-      <input id="obraNovaNome" list="obrasCatalogo" placeholder="Nome da obra" autocomplete="off">
+      <input id="obraNovaNome" data-lista="obrasCatalogo" placeholder="Nome da obra" autocomplete="off">
       <datalist id="obrasCatalogo"></datalist>
       <input id="obraNovaTamanho" placeholder="Quantos personagens tem no jogo" autocomplete="off">
       <input id="obraNovaDesejo" placeholder="Quantas pessoas desejam (opcional)" autocomplete="off">
@@ -143,7 +144,7 @@
     <img id="quemFoto" alt="Foto capturada" hidden>
     <div class="campos">
       <form id="quemBusca" class="campos">
-        <input id="quemObra" list="obrasConhecidas" placeholder="Obras (preenche sozinho)" autocomplete="off">
+        <input id="quemObra" data-lista="obrasConhecidas" data-varias placeholder="Obras (preenche sozinho)" autocomplete="off">
         <datalist id="obrasConhecidas"></datalist>
         <button id="btnBuscar" data-icone="buscar">Achar no Mudae</button>
       </form>
@@ -168,7 +169,11 @@
 
 <div id="status" class="dica"></div>
 <video id="video" muted playsinline hidden></video>
+<script src="lib/anime-leve.min.js"></script>
+<script src="lib/oat-tooltip.min.js"></script>
 <script src="ui.js"></script>
+<script src="anima.js"></script>
+<script src="lista.js"></script>
 <script src="detector.js"></script>
 <script src="visao.js"></script>
 <script src="digitos.js"></script>

@@ -1,5 +1,12 @@
+@font-face {
+  font-family: Onest; src: url(lib/onest.woff2) format("woff2"); font-weight: 100 900; font-display: block;
+}
 :root {
   color-scheme: dark;
+  /* Tema do Oat com as cores do painel */
+  --card: var(--elevado); --border: var(--borda-forte); --muted: var(--borda-forte); --primary: var(--suave);
+  --foreground: var(--texto); --background: #171717; --muted-foreground: var(--suave);
+  --radius-large: 16px; --radius-medium: 8px; --bar-height: 4px; --space-6: 16px; --text-7: 12px;
   --fundo: #141415;
   --fundo-baixo: #0f0f10;
   --painel: #19191b;
@@ -18,7 +25,7 @@
 [hidden] { display: none !important; }
 body {
   margin: 0; padding: 16px; background: var(--fundo); color: var(--texto);
-  font: 13px/20px system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums;
+  font: 13px/20px Onest, system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums;
 }
 h1 { flex: 1; margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
 b { font-weight: 500; }
@@ -27,10 +34,16 @@ p { margin: 8px 0 0; }
 section { margin-top: 16px; }
 .linha { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .botoes { margin-top: 12px; }
-header .botoes { gap: 4px; }
-header .botoes button { padding: 4px 8px; }
+.botoes { gap: 4px; }
+.botoes button { padding: 4px 8px; gap: 4px; }
 header #btnLimpar { margin-left: auto; padding: 4px; }
-html { scrollbar-width: thin; }
+::selection { background: var(--texto); color: #171717; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--borda-forte) padding-box; border: 2px solid transparent; border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: var(--apagado); }
 .dica { color: var(--suave); font-size: 12px; line-height: 16px; }
 .icone {
   width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
@@ -43,7 +56,7 @@ html { scrollbar-width: thin; }
 button, select, input, textarea {
   font: inherit; font-size: 12px; line-height: 16px; color: var(--texto);
   border: 1px solid var(--borda); border-radius: 8px;
-  transition: background-color 150ms var(--curva), border-color 150ms var(--curva), color 150ms var(--curva);
+  transition: background-color 150ms var(--curva), border-color 150ms var(--curva), color 150ms var(--curva), transform 150ms var(--curva);
 }
 button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -51,7 +64,7 @@ button {
 }
 button .icone { color: var(--suave); }
 button:hover { background: var(--elevado-hover); }
-button:active { background: var(--painel); }
+button:active { background: var(--painel); transform: scale(.97); }
 button:disabled, select:disabled { opacity: .5; cursor: default; }
 button:disabled:hover { background: var(--elevado); }
 button.principal { background: var(--texto); border-color: transparent; color: #171717; font-weight: 500; }
@@ -68,25 +81,78 @@ button.chave::before {
   content: ""; width: 8px; height: 8px; border-radius: 4px;
   background: transparent; box-shadow: inset 0 0 0 1px var(--apagado);
 }
+button.chave::before { transition: background-color 150ms var(--curva); }
 button.chave.ativo::before { background: var(--positivo); box-shadow: none; }
-select { min-height: 32px; padding: 4px 8px; background: var(--elevado); cursor: pointer; }
+select, ::picker(select) { appearance: base-select; }
+select {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 32px; padding: 4px 8px; background: var(--elevado); cursor: pointer;
+}
+select::picker-icon {
+  content: ""; width: 6px; height: 6px; margin: -4px 4px 0 0; flex: none;
+  border: solid var(--suave); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+  transition: transform 150ms var(--curva);
+}
+select:open::picker-icon { transform: translateY(3px) rotate(225deg); }
+select:open { border-color: var(--borda-forte); }
+
+/* Menus: o do select e o das sugestões ao digitar */
+::picker(select), .opcoes {
+  margin: 0; padding: 4px; overflow-y: auto; color: var(--texto); background: var(--elevado);
+  border: 1px solid var(--borda-forte); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
+  opacity: 0; transform: translateY(-4px);
+  transition: opacity 150ms var(--curva), transform 150ms var(--curva), overlay 150ms allow-discrete, display 150ms allow-discrete;
+}
+::picker(select) { min-width: anchor-size(width); max-height: min(360px, 60vh); margin-block: 4px; scrollbar-width: none; }
+.opcoes { position: fixed; inset: auto; }
+select:open::picker(select), .opcoes:popover-open { opacity: 1; transform: none; }
+@starting-style {
+  select:open::picker(select), .opcoes:popover-open { opacity: 0; transform: translateY(-4px); }
+}
+option, .opcoes [role="option"] {
+  display: flex; align-items: center; gap: 16px; min-height: 32px; padding: 4px 8px; border-radius: 8px;
+  color: var(--suave); font-size: 12px; line-height: 16px; cursor: pointer; outline: none;
+}
+option:hover, option:focus-visible, .opcoes [role="option"]:hover, .opcoes [aria-selected="true"] {
+  background: var(--borda); color: var(--texto);
+}
+option:focus-visible { outline: none; }
+option:checked { color: var(--texto); font-weight: 500; }
+option::checkmark {
+  content: ""; order: 1; width: 5px; height: 9px; margin: -3px 4px 0 auto; flex: none;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
 input, textarea { width: 100%; min-height: 32px; padding: 4px 8px; background: var(--fundo-baixo); }
-textarea { padding: 8px; resize: vertical; }
+textarea { padding: 8px; resize: none; field-sizing: content; min-height: 82px; max-height: 240px; }
+input:autofill, input:autofill:focus {
+  -webkit-text-fill-color: var(--texto); box-shadow: inset 0 0 0 100px var(--fundo-baixo); caret-color: var(--texto);
+}
 input::placeholder, textarea::placeholder { color: var(--apagado); }
 input:hover, textarea:hover, select:hover { border-color: var(--borda-forte); }
 :focus-visible { outline: 2px solid var(--texto); outline-offset: 2px; }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline-width: 1px; outline-offset: 0; }
-input[type="checkbox"] { width: 16px; min-height: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--texto); }
+input[type="checkbox"] { width: 16px; min-height: 16px; height: 16px; margin: 0; padding: 0; flex: none;
+  appearance: none; display: grid; place-content: center; border-color: var(--apagado); border-radius: 4px; cursor: pointer;
+}
+input[type="checkbox"]:checked { background: var(--texto); border-color: var(--texto); }
+input[type="checkbox"]:checked::before {
+  content: ""; width: 5px; height: 9px; margin-top: -2px;
+  border: solid #171717; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
 
 /* Abas */
 .abas {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
   margin-top: 12px; padding: 4px; background: var(--fundo-baixo);
   border: 1px solid var(--borda); border-radius: 12px;
 }
-.abas button { padding: 4px; background: transparent; border-color: transparent; color: var(--suave); }
+.abas .marca {
+  position: absolute; top: 0; left: 0; background: var(--elevado);
+  border: 1px solid var(--borda); border-radius: 8px;
+}
+.abas button { position: relative; padding: 4px; background: transparent; border-color: transparent; color: var(--suave); }
 .abas button:hover { color: var(--texto); }
-.abas button.ativo { background: var(--elevado); border-color: var(--borda); color: var(--texto); font-weight: 500; }
+.abas button.ativo { border-color: transparent; color: var(--texto); font-weight: 500; }
 
 /* Resposta do painel: o que fazer agora */
 .caixa, #sugestao, #aviso {
@@ -172,6 +238,26 @@ input[type="checkbox"] { width: 16px; min-height: 16px; height: 16px; margin: 0;
 .valores { display: flex; justify-content: space-between; gap: 4px; margin: 8px 4px 0; font-size: 11px; line-height: 16px; color: var(--suave); }
 .valores b { display: block; font-size: 13px; color: var(--texto); }
 .soma { margin-top: 4px; font-size: 12px; line-height: 16px; font-weight: 500; }
+
+.chances { display: grid; gap: 8px; margin-bottom: 12px; }
+.chance { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: var(--suave); }
+.chance span { width: 48px; text-align: left; }
+.chance b { min-width: 32px; text-align: right; }
+.chance progress { flex: 1; min-width: 0; }
+.chance.melhor { color: var(--texto); --primary: var(--texto); }
+.carta .chance { margin: 8px 4px 0; gap: 4px; }
+.carta .chance span { display: none; }
+
+/* Diálogo e dica (Oat) */
+dialog { color: var(--texto); width: min(100% - 32px, 360px); }
+dialog h3 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+dialog p { font-size: 13px; }
+dialog footer { margin-top: 16px; }
+dialog footer button:not(.principal) { background: transparent; border-color: var(--borda-forte); }
+.ot-tooltip::after { font-size: 12px; line-height: 16px; padding: 4px 8px; }
+header .ot-tooltip { left: 16px !important; width: calc(100vw - 32px) !important; }
+header .ot-tooltip::before { display: none; }
+header .ot-tooltip::after { top: 100%; width: max-content; max-width: 100%; white-space: normal; transform: translateY(calc(50% + 8px)); text-align: center; }
 
 /* Seções recolhidas */
 details { margin-top: 12px; padding: 0 12px; background: var(--painel); border: 1px solid var(--borda); border-radius: 12px; }

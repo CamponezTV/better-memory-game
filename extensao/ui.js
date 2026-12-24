@@ -30,6 +30,7 @@ const Ui = (() => {
     b.type = 'button';
     b.className = 'so-icone';
     b.title = titulo;
+    b.dataset.tooltipPlacement = 'left';
     b.setAttribute('aria-label', titulo);
     b.appendChild(icone(nome));
     b.onclick = aoClicar;
@@ -52,9 +53,41 @@ const Ui = (() => {
     return s;
   }
 
+  function confirmar(titulo, detalhe, acao) {
+    const d = document.createElement('dialog');
+    d.innerHTML = '<form method="dialog"><header><h3></h3><p></p></header><footer><button value="">Cancelar</button><button value="sim" class="principal"></button></footer></form>';
+    d.querySelector('h3').textContent = titulo;
+    d.querySelector('p').textContent = detalhe;
+    d.querySelector('.principal').textContent = acao;
+    document.body.appendChild(d);
+    d.showModal();
+    return new Promise((ok) => {
+      d.addEventListener('close', () => {
+        ok(d.returnValue === 'sim');
+        setTimeout(() => d.remove(), 300);
+      }, { once: true });
+    });
+  }
+
+  function barra(nome, valor, destaque) {
+    const l = document.createElement('div');
+    l.className = 'chance' + (destaque ? ' melhor' : '');
+    const n = document.createElement('span');
+    n.textContent = nome;
+    const p = document.createElement('progress');
+    p.max = 1;
+    p.value = 0;
+    p.setAttribute('aria-label', nome || 'Chance');
+    const v = document.createElement('b');
+    v.textContent = `${Math.round(valor * 100)}%`;
+    l.append(n, p, v);
+    requestAnimationFrame(() => requestAnimationFrame(() => { p.value = valor; }));
+    return l;
+  }
+
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
   document.querySelectorAll('[data-icone]').forEach((b) => b.prepend(icone(b.dataset.icone)));
 
-  return { icone, botaoIcone, rotular, ligar, indice, plural };
+  return { icone, botaoIcone, rotular, ligar, indice, confirmar, barra, plural };
 })();

@@ -38,6 +38,9 @@
   let foraDaMemoria = false;
   let cacheGrupos = null;
   let ancora = null;
+  let chaveSugestao = '';
+  let chavePares = '';
+  let gruposVistos = new Set();
 
   function estadoNovo() {
     return {
@@ -399,7 +402,9 @@
     const { colunas, total } = dims();
     const tab = $('#tabuleiro');
     tab.style.gridTemplateColumns = `repeat(${colunas}, 1fr)`;
-    tab.innerHTML = '';
+    const inicial = tab.children.length !== total;
+    if (inicial) tab.replaceChildren(...Array.from({ length: total }, () => document.createElement('div')));
+    const viradas = [], casadas = [], indicadas = [];
     const gs = grupos();
     const pares = gs.filter((g) => g.length >= 2);
     const corDe = {};
@@ -410,9 +415,18 @@
     const abertas = new Set(abertasAgora);
 
     for (let i = 0; i < total; i++) {
-      const cel = document.createElement('div');
-      cel.className = 'cel';
+      const cel = tab.children[i];
       const c = estado.cartas[i];
+      const chave = [c && c.img, corDe[i] && corDe[i].n, feitos.has(i), sugeridas.has(i), abertas.has(i)].join('|');
+      if (cel.chave === chave) continue;
+      const antes = cel.classList;
+      if (Boolean(c) !== antes.contains('vista')) viradas.push(cel);
+      else if (corDe[i] && !antes.contains('casada')) casadas.push(cel);
+      else if (sugeridas.has(i) && !antes.contains('sugerida')) indicadas.push(cel);
+      cel.chave = chave;
+      cel.className = 'cel';
+      cel.style.borderColor = '';
+      cel.replaceChildren();
       if (c) {
         const img = document.createElement('img');
         img.src = c.img;
@@ -422,6 +436,7 @@
         x.classList.add('x');
         cel.appendChild(x);
         if (corDe[i]) {
+          cel.classList.add('casada');
           cel.style.borderColor = corDe[i].cor;
           const g = document.createElement('span');
           g.className = 'grupo';
@@ -437,13 +452,19 @@
       num.className = 'num';
       num.textContent = i + 1;
       cel.appendChild(num);
-      tab.appendChild(cel);
+    }
+    if (!inicial) {
+      Anima.virar(viradas);
+      Anima.pulsar([...casadas, ...indicadas]);
     }
 
     const sug = $('#sugestao');
     sug.hidden = !sugestao;
-    sug.replaceChildren();
-    if (sugestao) {
+    const novaSugestao = sugestao ? `${sugestao.celulas}|${sugestao.texto}` : '';
+    const mudouSugestao = novaSugestao !== chaveSugestao;
+    chaveSugestao = novaSugestao;
+    if (mudouSugestao) sug.replaceChildren();
+    if (sugestao && mudouSugestao) {
       if (sugestao.celulas.length) {
         const indices = document.createElement('span');
         indices.className = 'indices';
@@ -453,16 +474,28 @@
       const texto = document.createElement('span');
       texto.textContent = sugestao.texto;
       sug.appendChild(texto);
+      Anima.distribuir(sug.querySelectorAll('.indice'));
+      Anima.entrar([texto]);
     }
 
     const box = $('#pares');
-    box.innerHTML = '';
     const vistas = Object.keys(estado.cartas).length;
     const abertos = pares.filter((g) => !g.every((i) => feitos.has(i)));
     const info = document.createElement('div');
     info.className = 'dica';
     info.textContent = `${vistas} de ${total} posições vistas · ${Ui.plural(abertos.length, 'par', 'pares')} para pegar · rodada de ${estado.rodada.replace(/^\d+-(\d+)-(\d+) /, '$2/$1, ')}`;
-    box.appendChild(info);
+    const novaChave = JSON.stringify([info.textContent, pares, estado.feitos]);
+    if (novaChave !== chavePares) {
+      chavePares = novaChave;
+      box.replaceChildren(info);
+      listarPares(box, pares, feitos);
+    }
+
+    analisarPadrao();
+  }
+
+  function listarPares(box, pares, feitos) {
+    const novos = [];
     pares.forEach((g, n) => {
       const feito = g.every((i) => feitos.has(i));
       const linha = document.createElement('div');
@@ -481,9 +514,10 @@
       };
       linha.append(cor, t, b);
       box.appendChild(linha);
+      if (!gruposVistos.has(g.join())) novos.push(linha);
     });
-
-    analisarPadrao();
+    gruposVistos = new Set(pares.map((g) => g.join()));
+    Anima.entrar(novos);
   }
 
   function desenhar() {
@@ -756,16 +790,16 @@
     processar(false);
   };
 
-  $('#btnLimpar').onclick = () => {
-    if (!confirm('Apagar as anotações e começar uma rodada nova? (a marcação do tabuleiro e o histórico são mantidos)')) return;
+  $('#btnLimpar').onclick = async () => {
+    if (!(await Ui.confirmar('Começar uma rodada nova?', 'As anotações desta rodada serão apagadas. A marcação do tabuleiro e o histórico ficam.', 'Nova rodada'))) return;
     limparRodada();
     salvar();
     render();
     status('Rodada limpa.');
   };
 
-  $('#btnLimparHistorico').onclick = () => {
-    if (!confirm('Apagar todo o histórico de rodadas?')) return;
+  $('#btnLimparHistorico').onclick = async () => {
+    if (!(await Ui.confirmar('Apagar o histórico?', 'Todas as rodadas registradas serão apagadas. Não dá para desfazer.', 'Apagar'))) return;
     estado.historico = [];
     salvar();
     render();

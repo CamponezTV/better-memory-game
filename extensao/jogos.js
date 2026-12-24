@@ -33,6 +33,9 @@ const Jogos = (() => {
   let selecao = null;
   let aoTrocar = () => {};
   let avisoArena = false;
+  let chaveArena = '';
+  let textoMais = '';
+  const noDuelo = new WeakSet();
 
   function carregar() {
     try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch (e) { return {}; }
@@ -211,6 +214,9 @@ const Jogos = (() => {
   }
 
   function renderArena() {
+    const chave = JSON.stringify(arena && [arena.tipo, arena.cartas.map((c) => [c.forca, c.fama, c.desejo])]);
+    const mudou = chave !== chaveArena;
+    chaveArena = chave;
     const box = $('#arenaCartas');
     const dica = $('#arenaDica');
     const extra = $('#arenaExtra');
@@ -236,7 +242,13 @@ const Jogos = (() => {
       dica.textContent = arena.vez === 'minha'
         ? `Sua vez: escolha ${escolha.nome} (${c[escolha.atributo]}), chance de ${pct(escolha.chance)}.${memoria}${motivo}`
         : `Vez do adversário: ele escolhe o atributo.${memoria}`;
-      extra.textContent = `${arena.vez === 'minha' ? `${ordem.map((o) => `${o.nome} ${pct(o.chance)}`).join(' · ')}. ` : ''}${rodape}`;
+      if (arena.vez === 'minha') {
+        const barras = elemento('div', 'chances');
+        barras.append(...ordem.map((o) => Ui.barra(o.nome, o.chance, o.atributo === escolha.atributo)));
+        extra.appendChild(barras);
+      }
+      extra.appendChild(elemento('div', '', rodape));
+      if (mudou) Anima.distribuir(box.children);
       listarRodadas(extra);
       return;
     }
@@ -250,9 +262,10 @@ const Jogos = (() => {
     const lugar = ['esquerda', 'meio', 'direita'][k];
     arena.cartas.forEach((x, i) => {
       const d = cartao(x, i === k);
-      d.appendChild(elemento('div', 'dica', `Chance ${pct(notas[i])}`));
+      d.appendChild(Ui.barra('', notas[i], i === k));
       box.appendChild(d);
     });
+    if (mudou) Anima.distribuir(box.children);
     if (!posicao) dica.textContent = `Carta ${k + 1} (${lugar}). Não vi qual é a escolha: mostre a fileira do time embaixo ou selecione o número.`;
     else if (Arena.minhaVez(posicao)) {
       const a = Arena.melhorAtributo(c, base, rodadas)[0];
@@ -294,10 +307,18 @@ const Jogos = (() => {
     const box = $('#dueloCartas');
     box.innerHTML = '';
     const ordem = [...dados.colecao].sort((a, b) => pontos(b, dados.criterioDuelo) - pontos(a, dados.criterioDuelo));
-    ordem.slice(0, 5).forEach((c) => box.appendChild(cartao(c, true)));
+    const novas = [];
+    const por = (alvo, c, destaque) => {
+      const d = cartao(c, destaque);
+      alvo.appendChild(d);
+      if (!noDuelo.has(c)) novas.push(d);
+      noDuelo.add(c);
+    };
+    ordem.slice(0, 5).forEach((c) => por(box, c, true));
     const reservas = $('#dueloReservas');
     reservas.innerHTML = '';
-    ordem.slice(5, 10).forEach((c) => reservas.appendChild(cartao(c, false)));
+    ordem.slice(5, 10).forEach((c) => por(reservas, c, false));
+    Anima.distribuir(novas);
     $('#dueloReservasTitulo').hidden = ordem.length <= 5;
     $('#dueloDica').textContent = ordem.length
       ? 'Melhores 5 entre as cartas que já passaram na tela. A lista do jogo vem da maior Força para a menor: use a Força para achar a página.'
@@ -355,8 +376,8 @@ const Jogos = (() => {
     const lista = $('#quemLista');
     lista.innerHTML = '';
     album.filter(({ p }) => !filtro || normal(`${p.nome} ${p.obra}`).includes(filtro)).slice(0, 8).forEach(({ p }) => {
-      lista.appendChild(linhaPessoa(p.img, p.nome, p.obra, p === conhecido, () => {
-        if (!confirm(`Apagar ${p.nome} do álbum?`)) return;
+      lista.appendChild(linhaPessoa(p.img, p.nome, p.obra, p === conhecido, async () => {
+        if (!(await Ui.confirmar(`Apagar ${p.nome}?`, 'A foto e o nome saem do álbum. Não dá para desfazer.', 'Apagar'))) return;
         dados.album = dados.album.filter((o) => o !== p);
         salvar();
         renderQuem();
@@ -624,6 +645,10 @@ const Jogos = (() => {
       dica.textContent = telaColecao.prontas < telaColecao.total ? `Lendo a coleção: ${telaColecao.prontas} de ${telaColecao.total} nesta tela. Espere um pouco…` : `${telaColecao.guardadas} de ${telaColecao.total} guardadas nesta tela. Pode rolar.`;
       info.textContent = `${dados.cartasVistas.length} cartas da coleção guardadas ao todo.`;
     }
+    if (dica.textContent !== textoMais) {
+      textoMais = dica.textContent;
+      if (dica.firstElementChild) Anima.saltar(dica.firstElementChild, palpiteMais.sugestao.mais ? 16 : -16);
+    }
     renderVistas();
     $('#maisTotal').textContent = dados.cartasMais.length;
     const busca = Mais.limpar($('#maisBusca').value);
@@ -877,6 +902,8 @@ const Jogos = (() => {
   }
 
   function trocar(aba) {
+    const ordem = [...document.querySelectorAll('[data-aba]')].map((b) => b.dataset.aba);
+    const sentido = Math.sign(ordem.indexOf(aba) - ordem.indexOf(dados.aba));
     dados.aba = aba;
     leituraAnterior = '';
     salvar();
@@ -890,6 +917,7 @@ const Jogos = (() => {
     document.querySelectorAll('[data-painel]').forEach((p) => { p.hidden = p.dataset.painel !== aba; });
     status('');
     aoTrocar(aba);
+    Anima.trocarAba(document.querySelector(`[data-painel="${aba}"]`), sentido);
   }
 
   function ponto(e) {
@@ -924,8 +952,8 @@ const Jogos = (() => {
   $('#posicaoArena').onchange = renderArena;
   $('#criterioDuelo').value = dados.criterioDuelo;
   $('#criterioDuelo').onchange = (e) => { dados.criterioDuelo = e.target.value; salvar(); renderDuelo(); };
-  $('#btnLimparDuelo').onclick = () => {
-    if (!confirm('Apagar as cartas lidas do Duelo?')) return;
+  $('#btnLimparDuelo').onclick = async () => {
+    if (!(await Ui.confirmar('Apagar as cartas lidas?', 'O Duelo fica vazio até você passar pela coleção de novo.', 'Apagar'))) return;
     dados.colecao = [];
     salvar();
     renderDuelo();

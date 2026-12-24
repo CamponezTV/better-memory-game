@@ -39,6 +39,8 @@ Quando o jogo cita uma geração de Pokémon, a busca usa as listas de geração
 
 A leitura de texto usa o [Tesseract.js](https://github.com/naptha/tesseract.js) 7.0.0 (Apache-2.0), incluído em `extensao/lib` com os idiomas português e inglês. Ele roda no seu computador e não envia nada.
 
+A interface usa partes do [anime.js](https://animejs.com/) 5.1.0 (MIT) e do [Oat](https://github.com/knadh/oat) 1.1.1 (MIT) e a fonte [Onest](https://fonts.google.com/specimen/Onest) (OFL). Tudo vem em `extensao/lib`, nada é baixado da internet. As animações respeitam a opção de reduzir movimento do sistema.
+
 ## Anotador por print (`anotador.html`)
 
 Página separada que não interage com o site: você cola prints da tela e ela organiza as cartas.
