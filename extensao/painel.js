@@ -531,13 +531,13 @@
     if (selecaoTemp || !modoAuto()) {
       const a = selecaoTemp || estado.area;
       if (!a) return;
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = '#ecdcb0';
       ctx.strokeRect(a.x, a.y, a.w, a.h);
       if (selecaoTemp) return;
     }
     if (!temTabuleiro()) return;
     const { total } = dims();
-    ctx.strokeStyle = 'rgba(255,255,255,.8)';
+    ctx.strokeStyle = 'rgba(236,220,176,.8)';
     ctx.font = `${Math.round(esp * 7)}px system-ui`;
     ctx.fillStyle = '#fff';
     for (let i = 0; i < total; i++) {

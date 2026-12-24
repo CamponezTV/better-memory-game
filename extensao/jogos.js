@@ -825,7 +825,7 @@ const Jogos = (() => {
     cx.drawImage(imagem, 0, 0);
     const a = selecao;
     if (!a) return;
-    cx.strokeStyle = '#ffffff';
+    cx.strokeStyle = '#ecdcb0';
     cx.lineWidth = Math.max(2, imagem.width / 300);
     cx.strokeRect(a.x, a.y, a.w, a.h);
   }
