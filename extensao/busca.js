@@ -375,7 +375,7 @@ const Busca = (() => {
     try {
       [origem] = await chrome.tabs.query({ active: true, currentWindow: true });
       const fontes = textos.slice(0, 5).flatMap(fontesDoTexto);
-      aviso(`Abrindo ${textos.length} obra(s) no Mudae...`);
+      aviso(`Abrindo ${Ui.plural(textos.length, 'obra', 'obras')} no Mudae...`);
       const restantes = new Map();
       for (const [i, fonte] of fontes.entries()) {
         const tab = await chrome.tabs.create({ url: 'about:blank', active: false });

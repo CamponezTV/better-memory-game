@@ -32,6 +32,10 @@ const Jogos = (() => {
   let inicio = null;
   let selecao = null;
   let aoTrocar = () => {};
+  let avisoArena = false;
+  let chaveArena = '';
+  let textoMais = '';
+  const noDuelo = new WeakSet();
 
   function carregar() {
     try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch (e) { return {}; }
@@ -41,7 +45,10 @@ const Jogos = (() => {
     try { localStorage.setItem(CHAVE, JSON.stringify(dados)); return true; } catch (e) { status('Não consegui salvar (armazenamento cheio?)'); return false; }
   }
 
-  function status(t) { $('#status').textContent = t; }
+  function status(t) {
+    avisoArena = false;
+    $('#status').textContent = t;
+  }
 
   function pixels(img) {
     const c = document.createElement('canvas');
@@ -156,11 +163,16 @@ const Jogos = (() => {
   function listarRodadas(box) {
     const desta = dados.rodadasArena.filter((r) => r.partida === dados.partidaArena);
     if (!desta.length) return;
-    box.appendChild(elemento('div', '', 'Nesta partida:'));
+    const lista = elemento('div', 'rodadas');
+    lista.appendChild(elemento('b', '', 'Nesta partida'));
+    box.appendChild(lista);
     desta.slice(-15).forEach((r) => {
-      const fim = r.meu > r.dele ? '✅' : r.meu === r.dele ? '➖' : '❌';
+      const fim = r.meu > r.dele ? Ui.icone('certo', 'positivo') : r.meu === r.dele ? Ui.icone('traco') : Ui.icone('fechar', 'negativo');
+      const resultado = r.meu > r.dele ? 'venceu' : r.meu === r.dele ? 'empatou' : 'perdeu';
       const quem = r.quem === 'minha' ? ' · você escolheu' : r.quem === 'dele' ? ' · ele escolheu' : '';
-      box.appendChild(elemento('div', '', `${fim} Batalha ${r.batalha}, rodada ${r.rodada}: ${Arena.NOMES[r.atributo]} ${r.meu} × ${r.dele}${quem}`));
+      const l = elemento('div', 'rodada');
+      l.append(fim, elemento('span', '', `Batalha ${r.batalha}, rodada ${r.rodada}: ${resultado} com ${Arena.NOMES[r.atributo]} ${r.meu} × ${r.dele}${quem}`));
+      lista.appendChild(l);
     });
   }
 
@@ -202,6 +214,9 @@ const Jogos = (() => {
   }
 
   function renderArena() {
+    const chave = JSON.stringify(arena && [arena.tipo, arena.cartas.map((c) => [c.forca, c.fama, c.desejo])]);
+    const mudou = chave !== chaveArena;
+    chaveArena = chave;
     const box = $('#arenaCartas');
     const dica = $('#arenaDica');
     const extra = $('#arenaExtra');
@@ -225,9 +240,15 @@ const Jogos = (() => {
       const memoria = antes ? ` Na batalha ${antes.batalha}, esta carta ${antes.meu > antes.dele ? 'venceu' : antes.meu === antes.dele ? 'empatou' : 'perdeu'} com ${Arena.NOMES[antes.atributo]} (${antes.meu} × ${antes.dele}).` : '';
       box.appendChild(cartao(c, true));
       dica.textContent = arena.vez === 'minha'
-        ? `💡 Sua vez: escolha ${escolha.nome} (${c[escolha.atributo]}), chance de ${pct(escolha.chance)}.${memoria}${motivo}`
-        : `⏳ Vez do adversário: ele escolhe o atributo.${memoria}`;
-      extra.textContent = `${arena.vez === 'minha' ? `${ordem.map((o) => `${o.nome} ${pct(o.chance)}`).join(' · ')}. ` : ''}${rodape}`;
+        ? `Sua vez: escolha ${escolha.nome} (${c[escolha.atributo]}), chance de ${pct(escolha.chance)}.${memoria}${motivo}`
+        : `Vez do adversário: ele escolhe o atributo.${memoria}`;
+      if (arena.vez === 'minha') {
+        const barras = elemento('div', 'chances');
+        barras.append(...ordem.map((o) => Ui.barra(o.nome, o.chance, o.atributo === escolha.atributo)));
+        extra.appendChild(barras);
+      }
+      extra.appendChild(elemento('div', '', rodape));
+      if (mudou) Anima.distribuir(box.children);
       listarRodadas(extra);
       return;
     }
@@ -241,14 +262,15 @@ const Jogos = (() => {
     const lugar = ['esquerda', 'meio', 'direita'][k];
     arena.cartas.forEach((x, i) => {
       const d = cartao(x, i === k);
-      d.appendChild(elemento('div', 'dica', `Chance ${pct(notas[i])}`));
+      d.appendChild(Ui.barra('', notas[i], i === k));
       box.appendChild(d);
     });
-    if (!posicao) dica.textContent = `💡 Carta ${k + 1} (${lugar}). Não vi qual é a escolha: mostre a fileira do time embaixo ou selecione o número.`;
+    if (mudou) Anima.distribuir(box.children);
+    if (!posicao) dica.textContent = `Carta ${k + 1} (${lugar}). Não vi qual é a escolha: mostre a fileira do time embaixo ou selecione o número.`;
     else if (Arena.minhaVez(posicao)) {
       const a = Arena.melhorAtributo(c, base, rodadas)[0];
-      dica.textContent = `💡 Escolha ${posicao}: carta ${k + 1} (${lugar}). Nessa rodada você escolhe o atributo, e o melhor dela é ${a.nome} (${c[a.atributo]}).`;
-    } else dica.textContent = `💡 Escolha ${posicao}: carta ${k + 1} (${lugar}). Nessa rodada quem escolhe é o adversário, e ela é a que melhor se defende.`;
+      dica.textContent = `Escolha ${posicao}: carta ${k + 1} (${lugar}). Nessa rodada você escolhe o atributo, e o melhor dela é ${a.nome} (${c[a.atributo]}).`;
+    } else dica.textContent = `Escolha ${posicao}: carta ${k + 1} (${lugar}). Nessa rodada quem escolhe é o adversário, e ela é a que melhor se defende.`;
     extra.textContent = `${Arena.valeTrocar(max, posicao, base, rodadas) ? 'As 3 estão fracas: se ainda tiver troca, vale usar. ' : ''}${rodape}`;
   }
 
@@ -285,13 +307,21 @@ const Jogos = (() => {
     const box = $('#dueloCartas');
     box.innerHTML = '';
     const ordem = [...dados.colecao].sort((a, b) => pontos(b, dados.criterioDuelo) - pontos(a, dados.criterioDuelo));
-    ordem.slice(0, 5).forEach((c) => box.appendChild(cartao(c, true)));
+    const novas = [];
+    const por = (alvo, c, destaque) => {
+      const d = cartao(c, destaque);
+      alvo.appendChild(d);
+      if (!noDuelo.has(c)) novas.push(d);
+      noDuelo.add(c);
+    };
+    ordem.slice(0, 5).forEach((c) => por(box, c, true));
     const reservas = $('#dueloReservas');
     reservas.innerHTML = '';
-    ordem.slice(5, 10).forEach((c) => reservas.appendChild(cartao(c, false)));
+    ordem.slice(5, 10).forEach((c) => por(reservas, c, false));
+    Anima.distribuir(novas);
     $('#dueloReservasTitulo').hidden = ordem.length <= 5;
     $('#dueloDica').textContent = ordem.length
-      ? '💡 Melhores 5 entre as cartas que já passaram na tela. A lista do jogo vem da maior Força para a menor: use a Força para achar a página.'
+      ? 'Melhores 5 entre as cartas que já passaram na tela. A lista do jogo vem da maior Força para a menor: use a Força para achar a página.'
       : 'Abra "Escolher 5 cartas", ligue o Ao vivo e vá passando as páginas. Só conta a carta que aparecer inteira, com os números.';
   }
 
@@ -306,12 +336,7 @@ const Jogos = (() => {
     const t = elemento('div', 'texto');
     t.append(elemento('b', '', nome), elemento('span', 'dica', detalhe));
     l.append(i, t);
-    if (aoApagar) {
-      const x = elemento('button', '', '×');
-      x.title = 'Apagar do álbum';
-      x.onclick = aoApagar;
-      l.appendChild(x);
-    }
+    if (aoApagar) l.appendChild(Ui.botaoIcone('lixeira', 'Apagar do álbum', aoApagar));
     return l;
   }
 
@@ -327,9 +352,9 @@ const Jogos = (() => {
     $('#quemDica').textContent = !foto
       ? 'Abra o Quem é?, com a foto inteira na tela, e capture ou ligue o Auto.'
       : conhecido
-        ? `💡 Já está no álbum: ${conhecido.nome}${conhecido.obra ? ` (${conhecido.obra})` : ''}.`
+        ? `Já está no álbum: ${conhecido.nome}${conhecido.obra ? ` (${conhecido.obra})` : ''}.`
         : melhor
-          ? melhor.nome ? `💡 Parece ${melhor.nome} (${melhor.obra})${melhor.extra ? `, na foto extra ${melhor.extra}` : ''}.` : '💡 Achei uma muito parecida: o nome está na imagem abaixo.'
+          ? melhor.nome ? `Parece ${melhor.nome} (${melhor.obra})${melhor.extra ? `, na foto extra ${melhor.extra}` : ''}.` : 'Achei uma muito parecida: o nome está na imagem abaixo.'
           : vistosMudae.length
             ? 'Nenhuma bateu com a foto. Tente outra obra.'
             : 'Foto guardada. Quando as obras aparecerem no jogo, elas entram aqui sozinhas. Depois é só clicar em "Achar no Mudae".';
@@ -351,8 +376,8 @@ const Jogos = (() => {
     const lista = $('#quemLista');
     lista.innerHTML = '';
     album.filter(({ p }) => !filtro || normal(`${p.nome} ${p.obra}`).includes(filtro)).slice(0, 8).forEach(({ p }) => {
-      lista.appendChild(linhaPessoa(p.img, p.nome, p.obra, p === conhecido, () => {
-        if (!confirm(`Apagar ${p.nome} do álbum?`)) return;
+      lista.appendChild(linhaPessoa(p.img, p.nome, p.obra, p === conhecido, async () => {
+        if (!(await Ui.confirmar(`Apagar ${p.nome}?`, 'A foto e o nome saem do álbum. Não dá para desfazer.', 'Apagar'))) return;
         dados.album = dados.album.filter((o) => o !== p);
         salvar();
         renderQuem();
@@ -423,7 +448,7 @@ const Jogos = (() => {
         return;
       }
       const n = compararMudae();
-      status(n ? `${n} carta(s) comparada(s) nesta tela.` : 'Não vi cartas inteiras nesta tela do Mudae.');
+      status(n ? `${Ui.plural(n, 'carta comparada', 'cartas comparadas')} nesta tela.` : 'Não vi cartas inteiras nesta tela do Mudae.');
       renderQuem();
       return;
     }
@@ -464,16 +489,16 @@ const Jogos = (() => {
     const melhor = sugestoesObra[0];
     const certeza = melhor && melhor.achados.length;
     $('#obraDica').textContent = o.certa
-      ? `✅ A obra de hoje era ${o.certa}. Guardei as dicas dela.`
+      ? `A obra de hoje era ${o.certa}. Guardei as dicas dela.`
       : !o.formato && !pessoas.length
         ? 'Abra a Obra do dia e capture, ou ligue o Auto ou o Ao vivo. Também dá para escolher o formato abaixo.'
         : !melhor
           ? 'Acabaram as opções com esses filtros. Tire algum ou adicione a obra que falta.'
           : certeza
-            ? `💡 É bem provável: ${melhor.nome}. Tem ${melhor.achados.join(' e ')}.`
+            ? `É bem provável: ${melhor.nome}. Tem ${melhor.achados.join(' e ')}.`
             : pessoas.length
               ? `Não achei ${pessoas.join(', ')} na minha lista. Chute: ${melhor.nome}.`
-              : `💡 Palpite: ${melhor.nome}. É um chute entre ${sugestoesObra.length} opções; as próximas dicas ajudam mais.`;
+              : `Palpite: ${melhor.nome}. É um chute entre ${sugestoesObra.length} opções; as próximas dicas ajudam mais.`;
     $('#obraLidas').textContent = [
       o.lidas.length ? `Dicas lidas: ${o.lidas.map((d) => `${d.tipo}: ${d.texto || '(imagem)'}`).join(' · ')}.` : '',
       o.erradas.length ? `Já erradas: ${o.erradas.join(', ')}.` : '',
@@ -487,15 +512,9 @@ const Jogos = (() => {
       const t = elemento('div', 'texto');
       const n = s.membros.length;
       t.append(elemento('b', '', s.nome), elemento('span', 'dica', [Obra.TIPOS[s.tipo] || Obra.FORMATOS[s.formato], s.tamanho ? `${Obra.escreverIntervalo(s.tamanho)} no jogo` : n ? `${n} na minha lista` : '', s.desejo ? `desejo ${Obra.escreverIntervalo(s.desejo)}` : '', s.saiu ? 'já saiu' : '', s.achados.join(', ')].filter(Boolean).join(' · ')));
-      const certo = elemento('button', '', '✅');
-      certo.title = 'Era essa';
-      certo.onclick = () => fecharObra(s.nome);
-      const x = elemento('button', '', '❌');
-      x.title = 'Errei com essa';
-      x.onclick = () => errarObra(s.nome);
-      const lapis = elemento('button', '', '✏️');
-      lapis.title = 'Anotar o que você viu no jogo';
-      lapis.onclick = () => abrirAnotacao(s);
+      const certo = Ui.botaoIcone('certo', 'Era essa', () => fecharObra(s.nome));
+      const x = Ui.botaoIcone('fechar', 'Errei com essa', () => errarObra(s.nome));
+      const lapis = Ui.botaoIcone('lapis', 'Anotar o que você viu no jogo', () => abrirAnotacao(s));
       l.append(t, lapis, certo, x);
       lista.appendChild(l);
     });
@@ -589,7 +608,7 @@ const Jogos = (() => {
       salvar();
       if (certa) fecharObra(certa.nome);
       else renderObra();
-      status(certa ? `Acerto guardado: ${certa.nome}.` : `${dicas.length} dica(s) lida(s).`);
+      status(certa ? `Acerto guardado: ${certa.nome}.` : `${Ui.plural(dicas.length, 'dica lida', 'dicas lidas')}.`);
     } catch (e) {
       status(`Não consegui ler as dicas: ${e && e.message ? e.message : e}`);
     } finally {
@@ -606,23 +625,29 @@ const Jogos = (() => {
 
   function renderMais() {
     const dica = $('#maisDica'), info = $('#maisInfo');
+    const palpite = Boolean(telaMais) && !telaColecao;
+    dica.classList.toggle('palpite', palpite && Boolean(telaMais.pergunta));
     const p = dados.placarMais;
     const placar = p.total ? ` Meus palpites: ${p.certos} de ${p.total} certos.` : '';
     if (telaMais && telaMais.pergunta) {
       const { esq, dir } = telaMais, s = palpiteMais.sugestao;
-      dica.textContent = `${s.mais ? '⬆️ MAIS' : '⬇️ MENOS'} cartas (${Math.round(Math.min(0.99, s.chance) * 100)}%)`;
+      dica.replaceChildren(Ui.icone(s.mais ? 'sobe' : 'desce'), `${s.mais ? 'Mais' : 'Menos'} cartas (${Math.round(Math.min(0.99, s.chance) * 100)}%)`);
       info.textContent = (s.conhecidas.length
-        ? `${s.conhecidas.length > 1 ? 'Há mais de uma carta com esse nome. ' : ''}${esq.nome} tinha ${s.conhecidas.map((c) => c.cartas).join(' ou ')} cartas ${s.dias ? `há ${s.dias} dia(s)` : 'hoje'}; ${dir.nome} tem ${dir.cartas}.`
+        ? `${s.conhecidas.length > 1 ? 'Há mais de uma carta com esse nome. ' : ''}${esq.nome} tinha ${s.conhecidas.map((c) => c.cartas).join(' ou ')} cartas ${s.dias ? `há ${Ui.plural(s.dias, 'dia', 'dias')}` : 'hoje'}; ${dir.nome} tem ${dir.cartas}.`
         : s.daColecao
-          ? `${s.daColecao.length > 1 ? 'Há mais de uma carta com esse nome. ' : ''}${s.daColecao.map((v) => v.donos).join(' ou ')} pessoas têm ${s.daColecao[0].nome}: umas ${s.estimativa} cartas, ${s.pares ? `pela relação de ${s.pares} carta(s) já comparada(s)` : 'num cálculo ainda sem comparação'}. ${dir.nome} tem ${dir.cartas}.`
+          ? `${s.daColecao.length > 1 ? 'Há mais de uma carta com esse nome. ' : ''}${s.daColecao.map((v) => v.donos).join(' ou ')} pessoas têm ${s.daColecao[0].nome}: umas ${s.estimativa} cartas, ${s.pares ? `pela relação de ${Ui.plural(s.pares, 'carta já comparada', 'cartas já comparadas')}` : 'num cálculo ainda sem comparação'}. ${dir.nome} tem ${dir.cartas}.`
         : `Nunca vi ${esq.nome}. É uma estimativa: umas ${s.estimativa} cartas, pela média de ${s.base} guardadas. ${dir.nome} tem ${dir.cartas}.`) + placar;
     } else {
-      dica.textContent = telaMais ? `${telaMais.esq.cartas === telaMais.dir.cartas ? '🟰 Empate' : telaMais.esq.cartas > telaMais.dir.cartas ? '⬆️ Era MAIS' : '⬇️ Era MENOS'}: ${telaMais.esq.nome} ${telaMais.esq.cartas} · ${telaMais.dir.nome} ${telaMais.dir.cartas}` : 'Ligue o Ao vivo antes de começar: são só 10 segundos por palpite.';
+      dica.textContent = telaMais ? `${telaMais.esq.cartas === telaMais.dir.cartas ? 'Empate' : telaMais.esq.cartas > telaMais.dir.cartas ? 'Era mais' : 'Era menos'}: ${telaMais.esq.nome} ${telaMais.esq.cartas} · ${telaMais.dir.nome} ${telaMais.dir.cartas}` : 'Ligue o Ao vivo antes de começar: são só 10 segundos por palpite.';
       info.textContent = `Cada carta que aparece com número fica guardada para as próximas partidas.${placar}`;
     }
     if (telaColecao) {
-      dica.textContent = telaColecao.prontas < telaColecao.total ? `📚 Lendo a coleção: ${telaColecao.prontas} de ${telaColecao.total} nesta tela. Espere um pouco…` : `📚 ${telaColecao.guardadas} de ${telaColecao.total} guardadas nesta tela. Pode rolar.`;
+      dica.textContent = telaColecao.prontas < telaColecao.total ? `Lendo a coleção: ${telaColecao.prontas} de ${telaColecao.total} nesta tela. Espere um pouco…` : `${telaColecao.guardadas} de ${telaColecao.total} guardadas nesta tela. Pode rolar.`;
       info.textContent = `${dados.cartasVistas.length} cartas da coleção guardadas ao todo.`;
+    }
+    if (dica.textContent !== textoMais) {
+      textoMais = dica.textContent;
+      if (dica.firstElementChild) Anima.saltar(dica.firstElementChild, palpiteMais.sugestao.mais ? 16 : -16);
     }
     renderVistas();
     $('#maisTotal').textContent = dados.cartasMais.length;
@@ -633,9 +658,7 @@ const Jogos = (() => {
       const l = elemento('div', 'pessoa');
       const t = elemento('div', 'texto');
       t.append(elemento('b', '', c.nome), elemento('span', 'dica', `${c.cartas} cartas · ${c.dia.split('-').reverse().slice(0, 2).join('/')}`));
-      const x = elemento('button', '', '🗑️');
-      x.title = 'Apagar esta carta';
-      x.onclick = () => { dados.cartasMais = dados.cartasMais.filter((o) => o !== c); salvar(); renderMais(); };
+      const x = Ui.botaoIcone('lixeira', 'Apagar esta carta', () => { dados.cartasMais = dados.cartasMais.filter((o) => o !== c); salvar(); renderMais(); });
       l.append(t, x);
       lista.appendChild(l);
     });
@@ -662,7 +685,7 @@ const Jogos = (() => {
       return i;
     };
     const nome = campo('Nome da carta', c ? c.nome : inicial, 'Ex.: Big Mom');
-    const numeros = [campo('👥 Pessoas que têm', c && c.donos, 'Ex.: 217'), campo('❤️ Querem a carta', c && c.querem, 'Pode deixar vazio'), campo('📕 Querem a obra', c && c.obra, 'Ex.: 1.141, ou vazio')];
+    const numeros = [campo('Pessoas que têm', c && c.donos, 'Ex.: 217'), campo('Querem a carta', c && c.querem, 'Pode deixar vazio'), campo('Querem a obra', c && c.obra, 'Ex.: 1.141, ou vazio')];
     const botoes = elemento('div', 'linha');
     const cancelar = elemento('button', '', 'Cancelar');
     cancelar.type = 'button';
@@ -699,13 +722,9 @@ const Jogos = (() => {
     ($('#vistasSo').checked ? conferir : dados.cartasVistas).filter((c) => Mais.limpar(c.nome).includes(busca)).slice(-40).reverse().forEach((c) => {
       const l = elemento('div', 'pessoa');
       const t = elemento('div', 'texto');
-      t.append(elemento('b', '', c.nome), elemento('span', 'dica', `${Mais.duvidosa(c) ? '⚠️ conferir · ' : ''}👥 ${numero(c.donos)} têm · ❤️ ${numero(c.querem)} querem · 📕 ${numero(c.obra)} querem a obra`));
-      const x = elemento('button', '', '🗑️');
-      x.title = 'Apagar esta carta';
-      x.onclick = () => { dados.cartasVistas = dados.cartasVistas.filter((o) => o !== c); Colecao.esquecer(); salvar(); renderVistas(); };
-      const m = elemento('button', '', '✏️');
-      m.title = 'Editar esta carta';
-      m.onclick = () => {
+      t.append(elemento('b', '', c.nome), elemento('span', 'dica', `${Mais.duvidosa(c) ? 'Conferir · ' : ''}${numero(c.donos)} têm · ${numero(c.querem)} querem · ${numero(c.obra)} querem a obra`));
+      const x = Ui.botaoIcone('lixeira', 'Apagar esta carta', () => { dados.cartasVistas = dados.cartasVistas.filter((o) => o !== c); Colecao.esquecer(); salvar(); renderVistas(); });
+      const m = Ui.botaoIcone('lapis', 'Editar esta carta', () => {
         if (editandoVista) fecharVista();
         editandoVista = true;
         const atual = [...lista.children].find((o) => o.dataset.nome === c.nome && o.dataset.donos === String(c.donos) && o.dataset.obra === String(c.obra));
@@ -713,7 +732,7 @@ const Jogos = (() => {
         if (atual) atual.replaceWith(f);
         else lista.prepend(f);
         f.querySelector('input').focus();
-      };
+      });
       Object.assign(l.dataset, { nome: c.nome, donos: c.donos, obra: c.obra });
       l.append(t, m, x);
       lista.appendChild(l);
@@ -806,7 +825,7 @@ const Jogos = (() => {
     cx.drawImage(imagem, 0, 0);
     const a = selecao;
     if (!a) return;
-    cx.strokeStyle = '#ff7a1a';
+    cx.strokeStyle = '#ecdcb0';
     cx.lineWidth = Math.max(2, imagem.width / 300);
     cx.strokeRect(a.x, a.y, a.w, a.h);
   }
@@ -845,7 +864,8 @@ const Jogos = (() => {
       if (!lido) {
         const lidas = Leitor.trincasVerticais(nums);
         if (lidas.length === 2 && !ladoALado(lidas)) {
-          status(`⚠️ Só consegui ler 2 das 3 cartas.${arena ? ' A sugestão acima é da leitura anterior.' : ''} Deixe os números das três visíveis ou use Capturar.`);
+          status(`Só consegui ler 2 das 3 cartas.${arena ? ' A sugestão acima é da leitura anterior.' : ''} Deixe os números das três visíveis ou use Capturar.`);
+          avisoArena = true;
           return;
         }
         if (!continuo) status('Não achei os números da Arena. Deixe Força, Fama e Desejo visíveis.');
@@ -863,7 +883,7 @@ const Jogos = (() => {
       }
       const resumo = (l) => l && [l.tipo, l.vez, l.posicao, ...l.cartas.map((c) => [c.forca, c.fama, c.desejo].join())].join('|');
       if (continuo && resumo(arena) === resumo(lido)) {
-        if ($('#status').textContent.startsWith('⚠️')) status('Cartas da Arena lidas.');
+        if (avisoArena) status('Cartas da Arena lidas.');
         return;
       }
       arena = { ...lido, cartas: cartas.map((c) => ({ ...c, img: c.area && dentro(c.area) ? Visao.recorte(imagem, c.area, 110) : null })) };
@@ -878,20 +898,26 @@ const Jogos = (() => {
     }
     const inteiras = cartas.filter((c) => dentro(c.area)).length;
     const novas = guardarColecao(cartas);
-    if (!continuo || novas) status(`${inteiras} carta(s) lida(s) nesta tela.`);
+    if (!continuo || novas) status(`${Ui.plural(inteiras, 'carta lida', 'cartas lidas')} nesta tela.`);
   }
 
   function trocar(aba) {
+    const ordem = [...document.querySelectorAll('[data-aba]')].map((b) => b.dataset.aba);
+    const sentido = Math.sign(ordem.indexOf(aba) - ordem.indexOf(dados.aba));
     dados.aba = aba;
     leituraAnterior = '';
     salvar();
     if (aba === 'obra') renderObra();
     if (aba === 'mais') renderMais();
     if (['quem', 'arena', 'obra', 'mais'].includes(aba)) Texto.iniciar().catch(() => {});
-    document.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
+    document.querySelectorAll('[data-aba]').forEach((b) => {
+      b.classList.toggle('ativo', b.dataset.aba === aba);
+      b.setAttribute('aria-current', String(b.dataset.aba === aba));
+    });
     document.querySelectorAll('[data-painel]').forEach((p) => { p.hidden = p.dataset.painel !== aba; });
     status('');
     aoTrocar(aba);
+    Anima.trocarAba(document.querySelector(`[data-painel="${aba}"]`), sentido);
   }
 
   function ponto(e) {
@@ -926,8 +952,8 @@ const Jogos = (() => {
   $('#posicaoArena').onchange = renderArena;
   $('#criterioDuelo').value = dados.criterioDuelo;
   $('#criterioDuelo').onchange = (e) => { dados.criterioDuelo = e.target.value; salvar(); renderDuelo(); };
-  $('#btnLimparDuelo').onclick = () => {
-    if (!confirm('Apagar as cartas lidas do Duelo?')) return;
+  $('#btnLimparDuelo').onclick = async () => {
+    if (!(await Ui.confirmar('Apagar as cartas lidas?', 'O Duelo fica vazio até você passar pela coleção de novo.', 'Apagar'))) return;
     dados.colecao = [];
     salvar();
     renderDuelo();
@@ -952,11 +978,11 @@ const Jogos = (() => {
     const obras = $('#quemObra').value.split(/[,;]/).map((t) => t.trim()).filter(Boolean);
     if (!foto) return status('Primeiro capture a foto no Quem é?.');
     if (!obras.length) return status('Digite uma ou mais obras. Pode ser só um pedaço do nome.');
-    $('#btnBuscar').textContent = '✋ Parar busca';
+    Ui.rotular($('#btnBuscar'), 'parar', 'Parar busca');
     $('#quemNome').value = '';
     vistosMudae = [];
-    const r = await Busca.procurar(obras, foto.v, dados.obras, (t) => { $('#quemDica').textContent = `⏳ ${t}`; });
-    $('#btnBuscar').textContent = '🔎 Achar no Mudae';
+    const r = await Busca.procurar(obras, foto.v, dados.obras, (t) => { $('#quemDica').textContent = t; });
+    Ui.rotular($('#btnBuscar'), 'buscar', 'Achar no Mudae');
     salvar();
     listarConhecidas();
     if (!r) return;
@@ -968,7 +994,7 @@ const Jogos = (() => {
     if (r.erro) avisos.push(`A busca parou: ${r.erro}.`);
     if (r.cancelada) avisos.push('Busca interrompida.');
     if (r.semObra.length) avisos.push(`Não achei no Mudae: ${r.semObra.join(', ')}.`);
-    avisos.push(`${r.total} personagem(ns) comparado(s)${r.extras ? ` e ${r.extras} foto(s) extra(s)` : ''}.`);
+    avisos.push(`${Ui.plural(r.total, 'personagem comparado', 'personagens comparados')}${r.extras ? ` e ${Ui.plural(r.extras, 'foto extra', 'fotos extras')}` : ''}.`);
     status(avisos.join(' '));
   };
   [['', 'Formato: não sei'], ...Object.entries(Obra.FORMATOS)].forEach(([v, t]) => $('#obraFormato').add(new Option(t, v)));
@@ -1014,7 +1040,7 @@ const Jogos = (() => {
       return;
     }
     $('#maisTexto').value = '';
-    if (salvar()) status(`${novas.length} carta(s) guardada(s).`);
+    if (salvar()) status(`${Ui.plural(novas.length, 'carta guardada', 'cartas guardadas')}.`);
     renderMais();
   };
   $('#quemForm').onsubmit = (e) => {
